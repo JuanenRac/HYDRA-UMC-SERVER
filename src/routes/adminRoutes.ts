@@ -71,6 +71,10 @@ export function registerAdminRoutes(app: express.Express, deps: AdminRouteDeps):
 
   app.put("/api/users/:username", authenticate, requireAdmin, asyncHandler(async (req, res) => {
     const { newUsername, password, role } = req.body || {};
+    // A role that is written wrongly is refused (as when an account is made), not ignored while the answer says it worked.
+    if (role !== undefined && role !== null && !isUserRole(role)) {
+      return res.status(400).json({ error: "role must be admin, operator or viewer" });
+    }
     const safeRole: UserRole | undefined = isUserRole(role) ? role : undefined;
     const result = await updateUser(req.params.username, { newUsername, password, role: safeRole });
     if (!result.ok) return res.status(400).json({ error: result.error });
