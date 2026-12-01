@@ -7,6 +7,7 @@
 // of server.ts unchanged.
 import { emitPush } from "./pushNotifications";
 import { isRobotIdAmbiguous } from "./robotIds";
+import { checkRemaining, checkStep, guardOptionsFromEnv, type GuardVerdict } from "./trajectoryGuard";
 
 export interface PlaybackDeps {
   getSettings: () => any;
@@ -104,6 +105,19 @@ export function createPlayback(deps: PlaybackDeps) {
     }
   }
 
+  // Why the trajectory guard (src/trajectoryGuard.ts, off unless the environment switches it on) last refused or stopped a playback of each robot.
+  const guardAborts = new Map<number, { code: string; index: number; detail: string; at: number }>();
+
+  function recordGuardAbort(robotId: number, verdict: Exclude<GuardVerdict, { ok: true }>) {
+    guardAborts.set(robotId, { code: verdict.code, index: verdict.index, detail: verdict.detail, at: Date.now() });
+    console.warn(`[playback] robot ${robotId}: trajectory refused at point ${verdict.index} (${verdict.code}): ${verdict.detail}`);
+  }
+
+  /** The last refusal of the trajectory guard for a robot, or null. */
+  function getGuardAbort(robotId: number) {
+    return guardAborts.get(robotId) ?? null;
+  }
+
   function stopServerPlayback(robotId: number) {
     const timer = playbackTimers.get(robotId);
     if (timer) {
@@ -142,6 +156,22 @@ export function createPlayback(deps: PlaybackDeps) {
       robot.playbackState.playing = false;
       robot.playbackState.activeStep = -1;
       return;
+    }
+
+    // The trajectory guard (off by default): the whole remaining path is checked before the first point moves anything, and a failing one is refused whole.
+    const guard = guardOptionsFromEnv(process.env);
+    if (guard.enabled) {
+      guardAborts.delete(robotId);
+      const startAt = typeof robot.playbackState?.activeStep === "number" && robot.playbackState.activeStep >= 0 ? robot.playbackState.activeStep : 0;
+      const verdict = checkRemaining(robot, robot.recordedPoints, startAt, guard);
+      if (!verdict.ok) {
+        recordGuardAbort(robotId, verdict);
+        // The same way as for an empty trajectory: the existing playbackState object is changed in place, the caller broadcasts it.
+        robot.playbackState.isPlaying = false;
+        robot.playbackState.playing = false;
+        robot.playbackState.activeStep = -1;
+        return;
+      }
     }
 
     // Scales the same direction as STUDIO's own baseVelocity (higher
@@ -197,6 +227,19 @@ export function createPlayback(deps: PlaybackDeps) {
       const pt = Array.isArray(rawPoint)
         ? { motionType: "model-joints", j1: rawPoint[0], j2: rawPoint[1], j3: rawPoint[2] }
         : rawPoint;
+      // The guard looks again at the step from where the robot actually is, so a pose that changed under the playback stops it instead of being followed.
+      const guardNow = guardOptionsFromEnv(process.env);
+      if (guardNow.enabled) {
+        const verdict = checkStep(r, pt, step, guardNow, step === 0);
+        if (!verdict.ok) {
+          recordGuardAbort(robotId, verdict);
+          r.playbackState = { ...pb, isPlaying: false, playing: false, activeStep: -1 };
+          queueSettingsWrite(getSettings());
+          broadcastRobotDelta([{ controllerId: cId, robotId, patch: { playbackState: r.playbackState } }], getSettings());
+          stopServerPlayback(robotId);
+          return;
+        }
+      }
       const patch: Record<string, unknown> = {};
       if (typeof pt.j1 === "number") {
         r.joints = { ...r.joints, j1: pt.j1, j2: pt.j2, j3: pt.j3, j4: pt.j4 ?? r.joints?.j4, j5: pt.j5 ?? r.joints?.j5, j6: pt.j6 ?? r.joints?.j6 };
@@ -264,6 +307,6 @@ export function createPlayback(deps: PlaybackDeps) {
 
   return {
     findRobotById, findControllerIdForRobot, isReservationActive, appendReservationHistory,
-    stopServerPlayback, startServerPlayback, DEFAULT_RESERVATION_TTL_MS, MAX_RESERVATION_TTL_MS,
+    stopServerPlayback, startServerPlayback, getGuardAbort, DEFAULT_RESERVATION_TTL_MS, MAX_RESERVATION_TTL_MS,
   };
 }

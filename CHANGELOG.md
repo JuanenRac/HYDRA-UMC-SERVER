@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **A trajectory guard for the playback, off by default (`HYDRA_UMC_TRAJECTORY_GUARD=1`):** before the server plays a recorded trajectory it checks the whole remaining path (it must start within a tolerance of where the robot is, every value must be finite, no joint beyond +-720 and no step above the ceilings), and refuses a failing one whole, before anything moves; while playing, each step is checked again against the pose the robot really has, and a pose that changed under the playback stops it. A refusal keeps a stable cause (`start-too-far`, `step-too-large`, `not-finite`, `joint-out-of-range`, `position-out-of-range`, `point-unusable`) and the index of the point; nothing is skipped, clamped or repaired. The tolerances are `HYDRA_UMC_TRAJECTORY_START_TOLERANCE`, `HYDRA_UMC_TRAJECTORY_MAX_JOINT_STEP` and `HYDRA_UMC_TRAJECTORY_MAX_POSITION_STEP`. `tests/trajectoryGuard.test.ts` covers it with a stand-in clock; nothing was tried with a real robot.
+
 - **A role that is written wrongly is refused when an account is changed:** `PUT /api/users/:username` answers 400 for a role that is not `admin`, `operator` or `viewer` (it answered 200 and changed nothing), as `POST /api/users` already did.
 - **The saved photos and recordings are named by a bare file name:** `GET` and `DELETE /api/camera/media/:cameraId/:kind/:filename` answer 404 to any other name, and a mesh of a model submission with an absolute name is skipped.
 - **A settings write must carry a settings tree:** `POST` and `PUT /api/settings` and the `settings` message of `/ws` refuse a request without a JSON body, an empty object, a list, a bare value or a `controllers` that is not a list of objects. Such a request used to replace the saved tree with an empty one.
