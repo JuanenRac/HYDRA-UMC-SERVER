@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **A settings write must carry a settings tree:** `POST` and `PUT /api/settings` and the `settings` message of `/ws` refuse a request without a JSON body, an empty object, a list, a bare value or a `controllers` that is not a list of objects. Such a request used to replace the saved tree with an empty one.
+- **Large request bodies are read from signed-in callers only:** the routes that accept a large document check the session before reading it, and a body that cannot be read answers a short JSON error.
+- **A work file cannot replace the listing of its folder:** `POST /api/upload-work` refuses the name `index.json` and a request without `content`, and a failed save no longer answers with the message of the file system.
 - **The README gives the right number of end-to-end contract scripts.**
 - **The SDK is pinned to its newest release and the shapes of the answers follow it:** the fleet-update answers declare `helper`, `planId`, `totpRequired` and the version kept of each program (`previous`) in the OpenAPI document.
 - **The OpenAPI document declares the confirmation of the root helper:** `planId` and `code` of applying and taking up the update of everything installed, and `rollback` of taking up.

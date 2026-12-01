@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import express from "express";
+import { bodyErrorHandler, makeBodyParser, settingsPayloadProblem } from "../src/requestBody.ts";
+import { registerSettingsRoutes } from "../src/routes/settings.ts";
+import { registerWorksRoutes } from "../src/routes/worksRoutes.ts";
+
+const tree = { controllers: [{ id: "c1", robots: [] }] };
+const asAdmin = (req: any, _res: any, next: any) => { req.user = { id: "a", username: "boss", role: "admin" }; next(); };
+const signedIn = (req: any, res: any, next: any) => (req.headers.authorization ? asAdmin(req, res, next) : res.status(401).json({ error: "Access denied: No token provided" }));
+
+async function serve(app: express.Express, run: (url: string) => Promise<void>): Promise<void> {
+  const server = http.createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await run(`http://127.0.0.1:${(server.address() as import("node:net").AddressInfo).port}`);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+test("only a non-empty object with a list of controllers can replace the settings tree", () => {
+  assert.equal(settingsPayloadProblem(tree), null);
+  assert.equal(settingsPayloadProblem({ serverName: "cell" }), null);
+  for (const bad of [undefined, null, "text", 7, [], [tree], {}, { controllers: "all" }, { controllers: [null] }, { controllers: [[]] }]) {
+    assert.notEqual(settingsPayloadProblem(bad), null, JSON.stringify(bad) ?? "undefined");
+  }
+});
+
+test("POST /api/settings without a JSON body answers 400 and writes nothing", async () => {
+  const written: unknown[] = [];
+  const app = express();
+  app.use(makeBodyParser(signedIn));
+  registerSettingsRoutes(app, { authenticate: signedIn, requireAdmin: asAdmin, loadFullSettingsFromDisk: () => tree, applySettingsUpdate: async (payload: unknown) => { written.push(payload); } });
+  await serve(app, async (url) => {
+    const auth = { authorization: "Bearer x" };
+    for (const request of [
+      { headers: auth },
+      { headers: { ...auth, "content-type": "text/plain" }, body: JSON.stringify(tree) },
+      { headers: { ...auth, "content-type": "application/json" }, body: "{}" },
+      { headers: { ...auth, "content-type": "application/json" }, body: "[]" },
+    ]) {
+      const answer = await fetch(`${url}/api/settings`, { method: "POST", ...request });
+      assert.equal(answer.status, 400, JSON.stringify(request));
+    }
+    assert.equal(written.length, 0);
+    const good = await fetch(`${url}/api/settings`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify(tree) });
+    assert.equal(good.status, 200);
+    assert.deepEqual(written, [tree]);
+  });
+});
+
+test("a large body is read from a signed-in caller only, and an unreadable body answers JSON without internals", async () => {
+  const sizes: number[] = [];
+  const app = express();
+  app.use(makeBodyParser(signedIn, { small: "1kb", large: "8kb" }));
+  app.use(bodyErrorHandler);
+  app.all(["/api/settings", "/api/other"], (req, res) => { sizes.push(JSON.stringify(req.body ?? null).length); res.json({ ok: true }); });
+  await serve(app, async (url) => {
+    const json = { "content-type": "application/json" };
+    const auth = { ...json, authorization: "Bearer x" };
+    const big = JSON.stringify({ text: "x".repeat(4000) });
+    const post = (route: string, headers: Record<string, string>, body: string) => fetch(`${url}${route}`, { method: "POST", headers, body });
+    assert.equal((await post("/api/settings", json, big)).status, 401);
+    assert.equal(sizes.length, 0, "nothing reached the route");
+    assert.equal((await post("/api/settings", auth, big)).status, 200);
+    assert.equal((await post("/api/other", auth, big)).status, 413);
+    const broken = await post("/api/other", json, "{nope");
+    assert.equal(broken.status, 400);
+    assert.deepEqual(await broken.json(), { error: "invalid request body" });
+  });
+});
+
+test("POST /api/upload-work does not let a work replace the listing of its folder", async () => {
+  const dataPath = fs.mkdtempSync(path.join(os.tmpdir(), "hydra-works-"));
+  const app = express();
+  app.use(express.json());
+  registerWorksRoutes(app, { authenticate: asAdmin, requireAdmin: asAdmin, infoAccess: asAdmin, dataPath, getSettings: () => tree });
+  try {
+    await serve(app, async (url) => {
+      const save = (body: unknown) => fetch(`${url}/api/upload-work`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      assert.equal((await save({ folderPath: "WORKS/r1", fileName: "a.json", content: [1] })).status, 200);
+      assert.equal((await save({ folderPath: "WORKS/r1", fileName: "Index.JSON", content: {} })).status, 403);
+      assert.equal((await save({ folderPath: "WORKS/r1", fileName: "b.json" })).status, 400);
+      assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataPath, "WORKS", "r1", "index.json"), "utf-8")), ["a.json"]);
+    });
+  } finally {
+    fs.rmSync(dataPath, { recursive: true, force: true });
+  }
+});

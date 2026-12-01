@@ -7,6 +7,7 @@
 import express from "express";
 import { ifMatchAgrees, settingsRevision, redactSettingsSecrets } from "../serverPolicy";
 import { RobotIdDuplicatedError, duplicatedRobotBody, robotIdConflicts } from "../robotIds";
+import { settingsPayloadProblem } from "../requestBody";
 
 type Middleware = (req: any, res: any, next: any) => unknown;
 
@@ -51,6 +52,8 @@ export function registerSettingsRoutes(app: express.Express, deps: SettingsRoute
   async function save(req: any, res: any) {
     try {
       const payload = req.body;
+      const problem = settingsPayloadProblem(payload);
+      if (problem) return res.status(400).json({ error: problem });
       const clamped = (await applySettingsUpdate(payload)) || [];
       const revision = settingsRevision(loadFullSettingsFromDisk());
       res.setHeader("ETag", `"${revision}"`);

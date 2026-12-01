@@ -125,6 +125,7 @@ import { createPlayback } from "./playback";
 import { createWsHub, attachWebSocketServer } from "./ws";
 import { createTelemetryProducer } from "./telemetryProducer";
 import { resolveListenAddress } from "./listenPort";
+import { bodyErrorHandler, makeBodyParser } from "./requestBody";
 import { NODE_ENV, JWT_SECRET, authenticate, asyncHandler, requireAdmin, requireOperator, sensitiveRateLimiter, setRateLimitSettingsProvider } from "./auth";
 import { VOICE_UI_URL, VOICE_UI_TOKEN, VOICE_UI_TIMEOUT_MS, DATALAKE_URL, DATALAKE_TIMEOUT_MS, CONNECTOR_HUB_URL, CONNECTOR_HUB_GATE_URL, SEMANTIC_PLANNER_URL, HIL_BRIDGE_URL, ROS2_BRIDGE_URL, SAFETY_ZONES_URL, ATC_URL, TWIN_WS_URL, CONNECTOR_HUB_TIMEOUT_MS, SPI_BRIDGE_URL, SPI_BRIDGE_VERSION_TIMEOUT_MS, SPI_BRIDGE_FLASH_TIMEOUT_MS } from "./upstreamConfig";
 import { LOG_FILE, bonjour, setupDiscovery, loadServerConfig, checkServerConfigAtStart, saveServerConfig, resolvePort, industrialLog, setCurrentPort, getCurrentPort, closeLog, setLogRedaction } from "./runtime";
@@ -218,10 +219,9 @@ async function startServer() {
   // Settings, work uploads and model submissions legitimately carry large
   // documents; every other JSON route (commands, login, relays) gets a small
   // body cap.
-  const largeJson = express.json({ limit: "50mb" });
-  const smallJson = express.json({ limit: "1mb" });
-  const LARGE_BODY_ROUTES = new Set(["/api/settings", "/api/upload-work", "/api/models/submit"]);
-  app.use((req, res, next) => (LARGE_BODY_ROUTES.has(req.path) ? largeJson : smallJson)(req, res, next));
+  // A large body is read from a signed-in caller only, and a body that cannot be read answers a short JSON error (src/requestBody.ts).
+  app.use(makeBodyParser(authenticate));
+  app.use(bodyErrorHandler);
 
   // Trusted networks (off unless an administrator turned them on, see src/trustedNetworks.ts): from outside the house and its VPN the
   // server refuses to be administered. The settings and the audit log are read when a request arrives, so a change applies at once.

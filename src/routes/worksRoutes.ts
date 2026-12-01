@@ -90,6 +90,13 @@ export function registerWorksRoutes(app: express.Express, deps: WorksRouteDeps):
       if (RESERVED_DATA_FILENAMES.has(safeFileName.toLowerCase())) {
         return res.status(403).json({ error: "Access denied: reserved file name" });
       }
+      // index.json is the listing of the folder, which this route keeps itself: a work saved under that name would replace it.
+      if (safeFileName.toLowerCase() === "index.json") {
+        return res.status(403).json({ error: "Access denied: reserved file name" });
+      }
+      if (content === undefined) {
+        return res.status(400).json({ error: "content required" });
+      }
 
       if (!fs.existsSync(absoluteFolderPath)) {
         fs.mkdirSync(absoluteFolderPath, { recursive: true });
@@ -111,8 +118,9 @@ export function registerWorksRoutes(app: express.Express, deps: WorksRouteDeps):
 
       res.json({ success: true });
     } catch (e: any) {
+      // the reason stays in the log: the message of a file system error names paths of this machine
       console.error("Error uploading work", e);
-      res.status(500).json({ error: e.message || "Error saving file" });
+      res.status(500).json({ error: "Error saving file" });
     }
   });
 
