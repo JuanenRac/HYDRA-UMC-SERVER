@@ -7,6 +7,7 @@ import { test } from "node:test";
 import express from "express";
 import { bodyErrorHandler, makeBodyParser, settingsPayloadProblem } from "../src/requestBody.ts";
 import { registerSettingsRoutes } from "../src/routes/settings.ts";
+import { registerCameraRoutes } from "../src/routes/cameraRoutes.ts";
 import { registerWorksRoutes } from "../src/routes/worksRoutes.ts";
 
 const tree = { controllers: [{ id: "c1", robots: [] }] };
@@ -88,6 +89,30 @@ test("POST /api/upload-work does not let a work replace the listing of its folde
       assert.equal((await save({ folderPath: "WORKS/r1", fileName: "Index.JSON", content: {} })).status, 403);
       assert.equal((await save({ folderPath: "WORKS/r1", fileName: "b.json" })).status, 400);
       assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataPath, "WORKS", "r1", "index.json"), "utf-8")), ["a.json"]);
+    });
+  } finally {
+    fs.rmSync(dataPath, { recursive: true, force: true });
+  }
+});
+
+test("the media routes serve and delete only a file of the folder of that camera", async () => {
+  const dataPath = fs.mkdtempSync(path.join(os.tmpdir(), "hydra-media-"));
+  const app = express();
+  app.use(express.json());
+  const { resolveWithinDataDir } = registerWorksRoutes(app, { authenticate: asAdmin, requireAdmin: asAdmin, infoAccess: asAdmin, dataPath, getSettings: () => tree });
+  registerCameraRoutes(app, { authenticate: asAdmin, requireAdmin: asAdmin, mediaAccess: asAdmin, issueMediaTicket: () => ({ ticket: "t", expiresInSeconds: 1 }), dataPath, resolveWithinDataDir, cameraProcesses: new Map() });
+  const kept = path.join(dataPath, "users.json");
+  fs.writeFileSync(kept, "[]");
+  fs.mkdirSync(path.join(dataPath, "camera-media", "1", "snapshots"), { recursive: true });
+  fs.writeFileSync(path.join(dataPath, "camera-media", "1", "snapshots", "a.jpg"), "jpeg");
+  try {
+    await serve(app, async (url) => {
+      const media = (name: string, method = "GET") => fetch(`${url}/api/camera/media/1/snapshots/${encodeURIComponent(name)}`, { method });
+      assert.equal(await (await media("a.jpg")).text(), "jpeg");
+      assert.equal((await media(kept)).status, 404);
+      assert.equal((await media(kept, "DELETE")).status, 404);
+      assert.ok(fs.existsSync(kept), "a file outside the media folder stays");
+      assert.equal((await media("a.jpg", "DELETE")).status, 200);
     });
   } finally {
     fs.rmSync(dataPath, { recursive: true, force: true });
