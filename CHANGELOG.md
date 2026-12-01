@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.3.6] - Stricter checks on settings, accounts and uploaded files
 
 - **A trajectory guard for the playback, off by default (`HYDRA_UMC_TRAJECTORY_GUARD=1`):** before the server plays a recorded trajectory it checks the whole remaining path (it must start within a tolerance of where the robot is, every value must be finite, no joint beyond +-720 and no step above the ceilings), and refuses a failing one whole, before anything moves; while playing, each step is checked again against the pose the robot really has, and a pose that changed under the playback stops it. A refusal keeps a stable cause (`start-too-far`, `step-too-large`, `not-finite`, `joint-out-of-range`, `position-out-of-range`, `point-unusable`) and the index of the point; nothing is skipped, clamped or repaired. The tolerances are `HYDRA_UMC_TRAJECTORY_START_TOLERANCE`, `HYDRA_UMC_TRAJECTORY_MAX_JOINT_STEP` and `HYDRA_UMC_TRAJECTORY_MAX_POSITION_STEP`. `tests/trajectoryGuard.test.ts` covers it with a stand-in clock; nothing was tried with a real robot.
 
