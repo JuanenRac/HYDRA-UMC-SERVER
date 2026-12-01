@@ -253,7 +253,7 @@ export function registerWorksRoutes(app: express.Express, deps: WorksRouteDeps):
       if (Array.isArray(meshFiles) && meshFiles.length > 0) {
         fs.mkdirSync(meshDir, { recursive: true });
         for (const mf of meshFiles) {
-          if (!mf || typeof mf.filename !== "string" || typeof mf.base64 !== "string") continue;
+          if (!mf || typeof mf.filename !== "string" || typeof mf.base64 !== "string" || path.isAbsolute(mf.filename)) continue;
           const meshPath = resolveWithinDataDir(destFolderRel, category, slug, "meshes", mf.filename);
           if (!meshPath) continue; // silently skip a traversal attempt in one file rather than aborting the whole submission
           fs.writeFileSync(meshPath, Buffer.from(mf.base64, "base64"));

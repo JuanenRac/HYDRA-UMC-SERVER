@@ -417,6 +417,12 @@ export function registerCameraRoutes(app: express.Express, deps: CameraRouteDeps
   // recording) cannot send an Authorization header, so gating this route
   // on it made every real photo/recording render as a broken image -
   // real bug, found via live testing on the CM5, not a hypothetical.
+  // A saved photo or recording is named by a bare file name: an absolute path or a folder in it would leave the folder of that camera.
+  function mediaFile(cameraId: number, kind: string, name: string): string | null {
+    if (name !== path.basename(name) || name.startsWith(".")) return null;
+    return resolveWithinDataDir("camera-media", String(cameraId), kind, name);
+  }
+
   // A recording is served with the exact same multipart/x-mixed-replace
   // framing the live stream route above uses (real, not simulated - the
   // bytes on disk already carry their own boundary/Content-Type/
@@ -428,7 +434,7 @@ export function registerCameraRoutes(app: express.Express, deps: CameraRouteDeps
     if (!Number.isInteger(cameraId) || cameraId < 1 || (kind !== "snapshots" && kind !== "recordings")) {
       return res.status(400).json({ error: "invalid camera id or media kind" });
     }
-    const resolved = resolveWithinDataDir("camera-media", String(cameraId), kind, String(req.params.filename));
+    const resolved = mediaFile(cameraId, kind, String(req.params.filename));
     if (!resolved || !fs.existsSync(resolved)) return res.status(404).json({ error: "media file not found" });
     if (kind === "snapshots") {
       res.setHeader("Content-Type", "image/jpeg");
@@ -455,7 +461,7 @@ export function registerCameraRoutes(app: express.Express, deps: CameraRouteDeps
     if (!Number.isInteger(cameraId) || cameraId < 1 || (kind !== "snapshots" && kind !== "recordings")) {
       return res.status(400).json({ error: "invalid camera id or media kind" });
     }
-    const resolved = resolveWithinDataDir("camera-media", String(cameraId), kind, String(req.params.filename));
+    const resolved = mediaFile(cameraId, kind, String(req.params.filename));
     if (!resolved || !fs.existsSync(resolved)) return res.status(404).json({ error: "media file not found" });
     const active = activeCameraRecordings.get(cameraId);
     if (active && active.filePath === resolved) {
