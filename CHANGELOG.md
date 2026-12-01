@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.3.6] - Stricter checks on settings, accounts and uploaded files
 
 - **A role that is written wrongly is refused when an account is changed:** `PUT /api/users/:username` answers 400 for a role that is not `admin`, `operator` or `viewer` (it answered 200 and changed nothing), as `POST /api/users` already did.
 - **The saved photos and recordings are named by a bare file name:** `GET` and `DELETE /api/camera/media/:cameraId/:kind/:filename` answer 404 to any other name, and a mesh of a model submission with an absolute name is skipped.
