@@ -8,6 +8,7 @@
 import http from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { RobotIdDuplicatedError, ROBOT_ID_DUPLICATED, duplicatedRobotBody } from "./robotIds";
+import { settingsPayloadProblem } from "./requestBody";
 import { realSettings, WS_TOKEN_SUBPROTOCOL, wsTokenFromSubprotocol, redactSettingsSecrets } from "./serverPolicy";
 import { findUser, effectiveTokenVersion, effectiveId } from "./users";
 import { authFailuresTotal, setWsClientsSource } from "./metrics";
@@ -349,6 +350,12 @@ export function attachWebSocketServer(
             // The trusted networks (off by default) refuse to be administered from outside the house and the VPN: the same rule as the REST route.
             if (deps.adminWriteAllowed && !deps.adminWriteAllowed(req.socket?.remoteAddress)) {
               ws.send(JSON.stringify({ error: "this is only possible from the house or over the VPN", code: "remote-policy", needs: "vpn" }));
+              return;
+            }
+            // The same shape as the REST write asks: a message that is not a settings tree would erase it.
+            const problem = settingsPayloadProblem(msg.payload);
+            if (problem) {
+              ws.send(JSON.stringify({ error: problem }));
               return;
             }
             await applySettingsUpdate(msg.payload, ws); // Skip originator to avoid echo
