@@ -113,7 +113,7 @@ test("an account is created with the role that was asked for, listed without its
   assert.ok(renamed.includes("ops2") && !renamed.includes("ops"));
   assert.equal((await call("PUT", "/api/users/ops2", { role: "viewer" })).status, 200);
   assert.equal((await call("GET", "/api/users")).body.users.find((u: any) => u.username === "ops2").role, "viewer");
-  assert.equal((await call("PUT", "/api/users/ops2", { role: "emperor" })).status, 200, "a value that is not a role changes nothing and is not an error");
+  assert.equal((await call("PUT", "/api/users/ops2", { role: "emperor" })).status, 400, "a value that is not a role is refused, not ignored");
   assert.equal((await call("GET", "/api/users")).body.users.find((u: any) => u.username === "ops2").role, "viewer");
   assert.equal((await call("DELETE", "/api/users/ops2")).status, 200);
   assert.equal((await call("DELETE", "/api/users/eyes")).status, 200);
