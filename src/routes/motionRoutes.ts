@@ -105,7 +105,7 @@ export function registerMotionRoutes(app: express.Express, deps: MotionRouteDeps
     if (effective.dry_run === true) {
       forget();
       if (motion.audit) {
-        audit?.record({ type: "robot-motion-v2", outcome: "dry-run", userId: who?.id, username: who?.username, ip: req.ip, robotId, detail: { request_id: requestId, effective, clipped } });
+        audit?.record({ type: "robot-motion-v2", outcome: "ok", userId: who?.id, username: who?.username, ip: req.ip, robotId, detail: { dry_run: true, request_id: requestId, effective, clipped } });
       }
       return res.json({ success: true, dry_run: true, affectedCount: 0, revision: robotRevision(robot), request_id: requestId, effective, clipped });
     }
