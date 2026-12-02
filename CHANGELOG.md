@@ -9,6 +9,7 @@
 - **The saved photos and recordings are named by a bare file name:** `GET` and `DELETE /api/camera/media/:cameraId/:kind/:filename` answer 404 to any other name, and a mesh of a model submission with an absolute name is skipped.
 - **A settings write must carry a settings tree:** `POST` and `PUT /api/settings` and the `settings` message of `/ws` refuse a request without a JSON body, an empty object, a list, a bare value or a `controllers` that is not a list of objects. Such a request used to replace the saved tree with an empty one.
 - **Large request bodies are read from signed-in callers only:** the routes that accept a large document check the session before reading it, and a body that cannot be read answers a short JSON error.
+- **The routes of large documents have a budget per address:** `POST` of the settings, a work file and a model submission answer 429 with a wait hint after the API budget of the server (counted per minute), and the budget goes off with the other limits.
 - **A work file cannot replace the listing of its folder:** `POST /api/upload-work` refuses the name `index.json` and a request without `content`, and a failed save no longer answers with the message of the file system.
 - **The README gives the right number of end-to-end contract scripts.**
 - **The SDK is pinned to its newest release and the shapes of the answers follow it:** the fleet-update answers declare `helper`, `planId`, `totpRequired` and the version kept of each program (`previous`) in the OpenAPI document.

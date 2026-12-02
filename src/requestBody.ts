@@ -5,23 +5,47 @@
 // =============================================================================
 // How the body of a request is read: the size it may have, what a body that cannot be read answers, and what a settings tree has to look like.
 import express from "express";
+import rateLimit from "express-rate-limit";
 
 /** The routes whose body is legitimately a large document (the settings tree, a work file, a model). */
 export const LARGE_BODY_ROUTES: ReadonlySet<string> = new Set(["/api/settings", "/api/upload-work", "/api/models/submit"]);
 
 type Middleware = (req: any, res: any, next: any) => unknown;
 
+/** The budget of the routes of {@link LARGE_BODY_ROUTES}: the numbers of the API budget of the server (`apiMax` per `apiWindowMs`), or the defaults when nothing is given. */
+export interface BodyRateBudget { enabled: boolean; apiMax: number; apiWindowMs: number }
+
+const DEFAULT_BUDGET: BodyRateBudget = { enabled: true, apiMax: 600, apiWindowMs: 60_000 };
+const BUDGET_WINDOW_MS = 60_000;
+
 /**
- * The JSON body parser of the server. Every route takes a small body; a route of {@link LARGE_BODY_ROUTES} takes a large one only from a
- * signed-in caller: `authenticate` answers first, so the server never holds a large document of somebody it is going to refuse anyway.
+ * The JSON body parser of the server, as the list of middlewares to install. Every route takes a small body; a route of {@link LARGE_BODY_ROUTES}
+ * takes a large one only from a signed-in caller: `authenticate` answers first, so the server never holds a large document of somebody it is going
+ * to refuse anyway. Those routes also carry a rate limit per address (the API budget of the server, counted per minute, off with the other limits),
+ * so a loop of failed or oversized uploads is stopped before the checks and the parsing are paid again.
  */
-export function makeBodyParser(authenticate: Middleware, limits: { small?: string; large?: string } = {}): express.RequestHandler {
+export function makeBodyParser(authenticate: Middleware, limits: { small?: string; large?: string; budget?: () => BodyRateBudget } = {}): express.RequestHandler[] {
   const large = express.json({ limit: limits.large ?? "50mb" });
   const small = express.json({ limit: limits.small ?? "1mb" });
-  return (req, res, next) => {
-    if (!LARGE_BODY_ROUTES.has(req.path) || req.method === "GET" || req.method === "HEAD" || req.method === "OPTIONS") return small(req, res, next);
+  const budget = limits.budget ?? (() => DEFAULT_BUDGET);
+  const isLarge = (req: express.Request) => LARGE_BODY_ROUTES.has(req.path) && req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+  const limiter = rateLimit({
+    windowMs: BUDGET_WINDOW_MS,
+    limit: () => {
+      const b = budget();
+      return Math.max(1, Math.round((b.apiMax * BUDGET_WINDOW_MS) / Math.max(1, b.apiWindowMs)));
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { creationStack: false },
+    skip: (req) => !isLarge(req) || !budget().enabled,
+    handler: (_req, res) => { res.status(429).json({ error: "Too many requests from this address - please wait before trying again.", retryAfterMs: BUDGET_WINDOW_MS }); },
+  });
+  const parser: express.RequestHandler = (req, res, next) => {
+    if (!isLarge(req)) return small(req, res, next);
     authenticate(req, res, (error?: unknown) => (error ? next(error) : large(req, res, next)));
   };
+  return [limiter, parser];
 }
 
 /** A body the parser could not read (malformed JSON, too large) answers a short JSON error, never a page with the stack of the server. */
