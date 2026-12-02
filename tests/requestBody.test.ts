@@ -5,7 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import express from "express";
-import { bodyErrorHandler, makeBodyParser, settingsPayloadProblem } from "../src/requestBody.ts";
+import rateLimit from "express-rate-limit";
+import { bodyErrorHandler, bodyRateLimitOptions, makeBodyParser, settingsPayloadProblem } from "../src/requestBody.ts";
 import { registerSettingsRoutes } from "../src/routes/settings.ts";
 import { registerCameraRoutes } from "../src/routes/cameraRoutes.ts";
 import { registerWorksRoutes } from "../src/routes/worksRoutes.ts";
@@ -36,6 +37,7 @@ test("only a non-empty object with a list of controllers can replace the setting
 test("POST /api/settings without a JSON body answers 400 and writes nothing", async () => {
   const written: unknown[] = [];
   const app = express();
+  app.use(rateLimit(bodyRateLimitOptions()));
   app.use(makeBodyParser(signedIn));
   registerSettingsRoutes(app, { authenticate: signedIn, requireAdmin: asAdmin, loadFullSettingsFromDisk: () => tree, applySettingsUpdate: async (payload: unknown) => { written.push(payload); } });
   await serve(app, async (url) => {
@@ -59,6 +61,7 @@ test("POST /api/settings without a JSON body answers 400 and writes nothing", as
 test("a large body is read from a signed-in caller only, and an unreadable body answers JSON without internals", async () => {
   const sizes: number[] = [];
   const app = express();
+  app.use(rateLimit(bodyRateLimitOptions()));
   app.use(makeBodyParser(signedIn, { small: "1kb", large: "8kb" }));
   app.use(bodyErrorHandler);
   app.all(["/api/settings", "/api/other"], (req, res) => { sizes.push(JSON.stringify(req.body ?? null).length); res.json({ ok: true }); });
@@ -121,7 +124,8 @@ test("the media routes serve and delete only a file of the folder of that camera
 
 test("the routes of large bodies have a budget per address, and the other routes do not", async () => {
   const app = express();
-  app.use(makeBodyParser(signedIn, { budget: () => ({ enabled: true, apiMax: 3, apiWindowMs: 60_000 }) }));
+  app.use(rateLimit(bodyRateLimitOptions(() => ({ enabled: true, apiMax: 3, apiWindowMs: 60_000 }))));
+  app.use(makeBodyParser(signedIn));
   app.use(bodyErrorHandler);
   app.all(["/api/settings", "/api/other"], (_req, res) => { res.json({ ok: true }); });
   await serve(app, async (url) => {
@@ -139,7 +143,8 @@ test("the routes of large bodies have a budget per address, and the other routes
 
 test("the budget of the large bodies is off with the other limits", async () => {
   const app = express();
-  app.use(makeBodyParser(signedIn, { budget: () => ({ enabled: false, apiMax: 1, apiWindowMs: 60_000 }) }));
+  app.use(rateLimit(bodyRateLimitOptions(() => ({ enabled: false, apiMax: 1, apiWindowMs: 60_000 }))));
+  app.use(makeBodyParser(signedIn));
   app.all("/api/settings", (_req, res) => { res.json({ ok: true }); });
   await serve(app, async (url) => {
     const headers = { "content-type": "application/json", authorization: "Bearer x" };
