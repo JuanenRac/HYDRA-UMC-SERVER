@@ -122,6 +122,7 @@ import { registerWorksRoutes } from "./routes/worksRoutes";
 import { createSettingsStore, settingsStoreOptionsFromEnv, sweepOrphanedTmpFiles } from "./settingsStore";
 import { createCameraSupervisor } from "./cameraSupervisor";
 import { createPlayback } from "./playback";
+import { guardOptionsFromEnv } from "./trajectoryGuard";
 import { createWsHub, attachWebSocketServer } from "./ws";
 import { createTelemetryProducer } from "./telemetryProducer";
 import { resolveListenAddress } from "./listenPort";
@@ -339,7 +340,7 @@ async function startServer() {
   const playback = createPlayback({ getSettings, queueSettingsWrite, broadcastRobotDelta });
   const {
     findRobotById, findControllerIdForRobot, isReservationActive, appendReservationHistory,
-    startServerPlayback, stopServerPlayback, DEFAULT_RESERVATION_TTL_MS, MAX_RESERVATION_TTL_MS,
+    startServerPlayback, stopServerPlayback, getGuardAbort, DEFAULT_RESERVATION_TTL_MS, MAX_RESERVATION_TTL_MS,
   } = playback;
 
   // The one real hook point both settings-write paths (REST POST and
@@ -536,6 +537,7 @@ async function startServer() {
     arming,
     audit,
     onClaimsChanged,
+    guardAbort: { enabled: () => guardOptionsFromEnv(process.env).enabled, last: getGuardAbort },
   });
 
   registerSafetyRoutes(app, { authenticate, requireAdmin, getSettings, findRobotById, isReservationActive, safety, arming, audit, onClaimsChanged });
