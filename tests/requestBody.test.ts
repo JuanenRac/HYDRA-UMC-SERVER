@@ -118,3 +118,31 @@ test("the media routes serve and delete only a file of the folder of that camera
     fs.rmSync(dataPath, { recursive: true, force: true });
   }
 });
+
+test("the routes of large bodies have a budget per address, and the other routes do not", async () => {
+  const app = express();
+  app.use(makeBodyParser(signedIn, { budget: () => ({ enabled: true, apiMax: 3, apiWindowMs: 60_000 }) }));
+  app.use(bodyErrorHandler);
+  app.all(["/api/settings", "/api/other"], (_req, res) => { res.json({ ok: true }); });
+  await serve(app, async (url) => {
+    const headers = { "content-type": "application/json", authorization: "Bearer x" };
+    const post = (route: string) => fetch(`${url}${route}`, { method: "POST", headers, body: "{}" });
+    const answers: number[] = [];
+    for (let i = 0; i < 5; i++) answers.push((await post("/api/settings")).status);
+    assert.deepEqual(answers, [200, 200, 200, 429, 429]);
+    const refused = await post("/api/settings");
+    assert.equal(refused.status, 429);
+    assert.equal(((await refused.json()) as { error: string }).error.startsWith("Too many requests"), true);
+    for (let i = 0; i < 5; i++) assert.equal((await post("/api/other")).status, 200, "a small route is not counted");
+  });
+});
+
+test("the budget of the large bodies is off with the other limits", async () => {
+  const app = express();
+  app.use(makeBodyParser(signedIn, { budget: () => ({ enabled: false, apiMax: 1, apiWindowMs: 60_000 }) }));
+  app.all("/api/settings", (_req, res) => { res.json({ ok: true }); });
+  await serve(app, async (url) => {
+    const headers = { "content-type": "application/json", authorization: "Bearer x" };
+    for (let i = 0; i < 4; i++) assert.equal((await fetch(`${url}/api/settings`, { method: "POST", headers, body: "{}" })).status, 200);
+  });
+});
