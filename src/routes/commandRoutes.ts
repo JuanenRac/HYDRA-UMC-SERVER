@@ -123,7 +123,7 @@ const MAX_OUTPUT_INDEX = 7;
 const validOutputIndex = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_OUTPUT_INDEX;
 
-export function registerCommandRoutes(app: express.Express, deps: CommandRouteDeps): void {
+export function registerCommandRoutes(app: express.Express, deps: CommandRouteDeps): { runCommand: (req: any, res: any) => Promise<unknown> } {
   const {
     authenticate,
     getSettings,
@@ -307,7 +307,10 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
   });
 
   // Direct Atomic API for Industrial Control
-  app.post("/api/robot/:id/command", authenticate, async (req, res) => {
+  // The handler of POST /api/robot/:id/command, named so that the motion request of version 2.0 (src/routes/motionRoutes.ts) is carried out through it: every
+  // protection of this route (claims, revision, arming, disabled robots, the latch, the limits of the jog) then applies to it unchanged.
+  const commandHandler: { run?: (req: any, res: any) => Promise<unknown> } = {};
+  app.post("/api/robot/:id/command", authenticate, commandHandler.run = async (req: any, res: any): Promise<unknown> => {
     const robotId = parseInt(req.params.id);
     const { command, params } = req.body;
 
@@ -1017,4 +1020,5 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       ...(warnings.length ? { warnings } : {}),
     });
   });
+  return { runCommand: (req: any, res: any) => commandHandler.run!(req, res) };
 }

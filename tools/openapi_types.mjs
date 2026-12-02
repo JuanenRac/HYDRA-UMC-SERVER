@@ -228,6 +228,8 @@ export const REQUESTS = {
 
 // "METHOD /path" -> status codes that a shared middleware answers before the handler runs, so the handler's own source does not show them.
 export const EXTRA_STATUSES = {
+  // The motion request of version 2.0 is carried out through the command route: it answers what that route answers (403 not allowed, 412 stale revision, 423 disabled robot or latched stop).
+  "POST /api/robot/{id}/motion": [200, 400, 403, 404, 409, 412, 423],
   // The F-RAM of the brain, relayed to the SPI bridge: 403 while safety.framErase is off, 400 for an erase without the word, 503 when the bridge is not configured or silent; the bridge may answer 409 (the link is busy) or 504 (the brain did not answer).
   "POST /api/hardware/fram/erase": [400, 409, 503, 504],
   "POST /api/hardware/fram/selftest": [400, 409, 503, 504],
