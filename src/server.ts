@@ -220,7 +220,7 @@ async function startServer() {
   // documents; every other JSON route (commands, login, relays) gets a small
   // body cap.
   // A large body is read from a signed-in caller only, and a body that cannot be read answers a short JSON error (src/requestBody.ts).
-  app.use(makeBodyParser(authenticate));
+  app.use(makeBodyParser(authenticate, { budget: () => security.rateLimits() }));
   app.use(bodyErrorHandler);
 
   // Trusted networks (off unless an administrator turned them on, see src/trustedNetworks.ts): from outside the house and its VPN the
