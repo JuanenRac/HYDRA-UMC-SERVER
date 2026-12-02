@@ -441,6 +441,11 @@ a separate one.
   undo it: the server comes back stopped until an administrator calls
   `POST /api/stop-all/release`. Unsigned calls are refused with `401`.
 
+- `GET /api/robot/:id/guard-abort` (signed-in account, read only) answers why the trajectory guard (`HYDRA_UMC_TRAJECTORY_GUARD=1`, off as shipped) last
+  refused or stopped the playback of a robot: `{ "robotId": 1, "abort": { "code", "index", "detail", "at" } }`, with `abort` null when it refused nothing since the server started
+  or since the last playback began. `code` is one of `start-too-far`, `step-too-large`, `not-finite`, `joint-out-of-range`, `position-out-of-range`, `point-unusable`;
+  `index` is the point that failed. While the guard is off the route answers `404` like any route that does not exist; an unknown robot answers `404`.
+
 - `POST /api/robot/:id/claim` (body: `{ "ttlMs"?: number, "force"?: boolean, "reason"?: string }`,
   default `ttlMs` 5 minutes, capped at 30) and `POST /api/robot/:id/release`
   (body: `{ "reason"?: string }`) give one authenticated **account** (never

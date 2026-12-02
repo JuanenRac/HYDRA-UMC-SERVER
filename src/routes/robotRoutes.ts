@@ -44,6 +44,8 @@ export interface RobotRouteDeps {
   audit?: AuditLog;
   /** Called after a claim or a release changed who controls which robot (pushes the `claims` message of the WebSocket). */
   onClaimsChanged?: () => void;
+  /** Why the trajectory guard last refused or stopped a playback of a robot. The route exists only while `enabled()` is true (the guard is off as shipped: 404). */
+  guardAbort?: { enabled: () => boolean; last: (robotId: number) => { code: string; index: number; detail: string; at: number } | null };
 }
 
 export function registerRobotRoutes(app: express.Express, deps: RobotRouteDeps): void {
@@ -62,6 +64,7 @@ export function registerRobotRoutes(app: express.Express, deps: RobotRouteDeps):
     arming,
     audit,
     onClaimsChanged,
+    guardAbort,
   } = deps;
 
   /** 412 when the caller's If-Match does not agree with the robot as it is now; null when it may go on. */
@@ -83,6 +86,18 @@ export function registerRobotRoutes(app: express.Express, deps: RobotRouteDeps):
     const revision = robotRevision(robot);
     res.setHeader("ETag", `"${revision}"`);
     res.json({ robot: (req as any).user?.role === "admin" ? robot : redactSettingsSecrets(robot), revision, cellId: findControllerIdForRobot(robotId) });
+  });
+
+  // Why the trajectory guard (src/trajectoryGuard.ts) last refused or stopped the playback of a robot: read only, for a signed-in account, and only while the guard is on.
+  // `abort` is null when the guard has refused nothing since the server started or since the last playback began.
+  app.get("/api/robot/:id/guard-abort", authenticate, (req, res) => {
+    if (!guardAbort || !guardAbort.enabled()) return res.status(404).json({ error: "not found" });
+    const robotId = parseInt(req.params.id, 10);
+    const ambiguous = ambiguousRobotBody(getSettings(), robotId);
+    if (ambiguous) return res.status(409).json(ambiguous);
+    if (!findRobotById(robotId)) return res.status(404).json({ error: "Robot not found" });
+    const last = guardAbort.last(robotId);
+    res.json({ robotId, abort: last ? { code: last.code, index: last.index, detail: last.detail, at: new Date(last.at).toISOString() } : null });
   });
 
   // P06: claim exclusive command ownership of a robot. Real rules:
