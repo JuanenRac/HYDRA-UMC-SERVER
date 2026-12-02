@@ -46,6 +46,7 @@ import { ensureSeedUser, findUser, verifyPassword } from "./users";
 import { pruneExpiredRefreshTokens } from "./refresh_tokens";
 import { SafetyLimits, JogArming } from "./safetyLimits";
 import { registerSafetyRoutes } from "./routes/safetyRoutes";
+import { registerMotionRoutes } from "./routes/motionRoutes";
 import { makePresenceGate, registerPresenceRoutes } from "./routes/presenceRoutes";
 import { registerConfirmationRoutes } from "./routes/confirmationRoutes";
 import { confirmationEnabled, loadConfirmationKey } from "./humanConfirmation";
@@ -477,7 +478,7 @@ async function startServer() {
       return entry ? { state: entry.state, ageS: entry.age_s } : undefined;
     } });
 
-  registerCommandRoutes(app, {
+  const commandRoutes = registerCommandRoutes(app, {
     authenticate,
     getSettings,
     industrialLog,
@@ -502,6 +503,16 @@ async function startServer() {
     // With safety.latchGlobalStop on, the commands of a person (and of MQTT/BLE, which enter the same route) are refused while the global stop is on.
     motionLatched: () => security.globalStopLatched() && stopState.snapshot().software === "stopped",
     requireAdmin,
+  });
+
+  // The motion request of version 2.0: off until the motion section of data/safety-limits.json is turned on (it answers 404 motion-v2-disabled until then).
+  registerMotionRoutes(app, {
+    authenticate,
+    getSettings,
+    safety,
+    audit,
+    runCommand: commandRoutes.runCommand,
+    motionLatched: () => security.globalStopLatched() && stopState.snapshot().software === "stopped",
   });
 
   registerLivenessRoutes(app, {

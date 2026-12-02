@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { commitFiles } from "./transactionalFiles";
 import { refuseDamagedConfig } from "./configFileGuard";
+import { MOTION_HARD, MotionConfigError, defaultMotionConfig, mergeMotionConfig, type MotionConfig } from "./motionV2";
 
 export interface JogLimits {
   /** Largest relative jog of one command (millimetres or degrees, the unit of the axis). */
@@ -30,6 +31,8 @@ export interface SafetyConfig {
   claims: { requireControllerId: boolean };
   /** The audit record of the changes that matter (GET /api/audit). On by default; the environment may lock it off. */
   audit: { enabled: boolean; motionIntervalSeconds: number };
+  /** The motion request of version 2.0 (presets, switches). Off as shipped; a section that is not valid is not used at all. */
+  motion: MotionConfig;
 }
 
 export const HARD_LIMITS = {
@@ -39,6 +42,8 @@ export const HARD_LIMITS = {
   bedMaxC: 300,
   /** How often a stream of jog commands of one account on one robot is recorded (0 = the stream is not recorded; the discrete commands always are). */
   auditMotionIntervalSeconds: { min: 0, max: 3600 },
+  /** The ceilings of the motion request of version 2.0: no preset and no request can go above them. */
+  motion: MOTION_HARD,
 } as const;
 
 export function defaultSafetyConfig(): SafetyConfig {
@@ -47,6 +52,7 @@ export function defaultSafetyConfig(): SafetyConfig {
     temperature: { default: { bedMaxC: 110 }, models: {} },
     claims: { requireControllerId: false },
     audit: { enabled: true, motionIntervalSeconds: 10 },
+    motion: defaultMotionConfig(),
   };
 }
 
@@ -97,8 +103,9 @@ const tempEntry = (entry: unknown, label: string): Partial<TemperatureLimits> =>
 
 /** Merges a partial change into `current`; throws SafetyLimitsError for anything invalid. A `models` table in the patch replaces the whole table. */
 export function mergeSafetyConfig(current: SafetyConfig, patch: any): SafetyConfig {
-  const body = section("body", patch, ["jog", "temperature", "claims", "audit"]);
+  const body = section("body", patch, ["jog", "temperature", "claims", "audit", "motion"]);
   const next: SafetyConfig = JSON.parse(JSON.stringify(current));
+  next.motion = next.motion ?? defaultMotionConfig();
   if (body.jog !== undefined) {
     const jog = section("jog", body.jog, ["armRequired", "armTtlMs", "default", "models"]);
     if (jog.armRequired !== undefined) {
@@ -140,6 +147,14 @@ export function mergeSafetyConfig(current: SafetyConfig, patch: any): SafetyConf
       next.audit.motionIntervalSeconds = a.motionIntervalSeconds;
     }
   }
+  if (body.motion !== undefined) {
+    try {
+      next.motion = mergeMotionConfig(next.motion, body.motion);
+    } catch (error) {
+      if (error instanceof MotionConfigError) throw new SafetyLimitsError(error.message);
+      throw error;
+    }
+  }
   return next;
 }
 
@@ -158,6 +173,7 @@ export function loadSafetyConfig(file: string, log: (m: string) => void = () => 
     refuseDamagedConfig(file, `it could not be read: ${(error as Error).message}`, log);
     return defaults;
   }
+  quarantineMotion(raw, file, log);
   // A setting this version does not know (written by a newer version, then rolled back) is ignored
   // on its own: the settings it does know keep their saved values instead of all falling back.
   for (let attempt = 0; attempt < 64; attempt++) {
@@ -174,6 +190,20 @@ export function loadSafetyConfig(file: string, log: (m: string) => void = () => 
     }
   }
   return defaults;
+}
+
+/**
+ * The motion section is the one part of the file that fails CLOSED on its own: when it holds anything this version does not accept (a value out of range, an unknown
+ * key, a type it does not carry out), version 2.0 stays off (the switch is false), the reason is logged, and the rest of the file keeps its saved values.
+ */
+function quarantineMotion(raw: unknown, file: string, log: (m: string) => void): void {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw) || !("motion" in raw)) return;
+  try {
+    mergeMotionConfig(defaultMotionConfig(), (raw as Record<string, unknown>).motion);
+  } catch (error) {
+    log(`[SAFETY] the motion section of ${file} is not valid (${error instanceof Error ? error.message : "unknown error"}); motion requests of version 2.0 stay off and the rest of the file is used.`);
+    delete (raw as Record<string, unknown>).motion;
+  }
 }
 
 /** Removes the key at `path` (below the body) from the parsed file; false when the path does not lead to one. */
