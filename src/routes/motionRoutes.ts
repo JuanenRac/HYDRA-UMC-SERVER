@@ -39,7 +39,7 @@ export function registerMotionRoutes(app: express.Express, deps: MotionRouteDeps
   const clock = deps.now ?? Date.now;
   const requestIds = new RecentRequestIds();
 
-  app.get("/api/motion/capability", authenticate, (_req: any, res: any) => {
+  app.get("/api/motion/capability", authenticate, (req: any, res: any) => {
     const motion = safety.get().motion;
     if (motion.enabled !== true) return res.json({ motion_v2: false });
     return res.json({ motion_v2: true, allowed_types: motion.allowedTypes, max_preset: motion.maxPreset });
