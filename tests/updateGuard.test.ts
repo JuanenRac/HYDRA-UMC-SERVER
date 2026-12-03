@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { SecurityConfig, SecurityConfigError, type SecurityFile } from "../src/securityConfig.ts";
 import { registerFleetUpdateRoutes } from "../src/routes/fleetUpdateRoutes.ts";
 import { registerSelfUpdateRoutes } from "../src/routes/selfUpdateRoutes.ts";
+import { registerMaintenanceRoutes } from "../src/routes/maintenanceRoutes.ts";
 import { GUARD_DEFAULT_SECONDS, SignInLedger, guardRefusal, signInLedger, updateGuard, updateGuardSettings } from "../src/updateGuard.ts";
 
 // The proof asked before the programs of the device are updated from Studio: a recent sign-in of the same account, with a one-time code. See src/updateGuard.ts.
@@ -149,6 +150,22 @@ test("the routes that apply, take up or go back stop at the guard before touchin
   // while applying is off the answer is the 404 of the switch, not the guard's
   applyOn = false;
   assert.equal((await call("POST /api/admin/fleet-update/apply", { query: {}, body })).statusCode, 404);
+});
+
+test("install, go back and prune of the maintenance routes stop at the guard too, and the status does not", async () => {
+  const ran: string[] = [];
+  const maintenance: any = { run: async (action: string) => { ran.push(action); return { ok: true, exitCode: 0, stdout: "", stderr: "", timedOut: false }; } };
+  const { app, call } = fakeApp();
+  const deny = ((_req: any, res: any) => res.status(403).json({ error: "no", code: "REAUTH_REQUIRED" })) as any;
+  registerMaintenanceRoutes(app, { authenticate, requireAdmin, enabled: () => true, maintenance, guard: deny });
+  for (const action of ["install", "rollback", "prune"]) {
+    const res = await call(`POST /api/admin/maintenance/${action}`, { query: {}, body: { confirm: true, package: "x.tgz", component: "server" } });
+    assert.equal(res.statusCode, 403, action);
+    assert.equal(res.body.code, "REAUTH_REQUIRED", action);
+  }
+  assert.deepEqual(ran, []);
+  assert.equal((await call("GET /api/admin/maintenance/status", { query: {}, body: {} })).statusCode, 200);
+  assert.deepEqual(ran, ["status"]);
 });
 
 function makeConfig(initial: SecurityFile = {}) {
