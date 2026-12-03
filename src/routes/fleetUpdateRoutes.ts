@@ -20,11 +20,14 @@ export interface FleetRouteDeps {
   lookEnabled: () => boolean;
   applyEnabled: () => boolean;
   fleet: FleetUpdate;
+  /** The proof of a recent sign-in asked before applying, taking up or going back (src/updateGuard.ts); none when absent. */
+  guard?: Middleware;
   audit?: { record: (event: AuditEvent) => unknown };
 }
 
 export function registerFleetUpdateRoutes(app: express.Express, deps: FleetRouteDeps): void {
   const { authenticate, requireAdmin, fleet, audit } = deps;
+  const guard: Middleware = deps.guard ?? ((_req, _res, next) => next());
   const lookGate: Middleware = (_req, res, next) => (deps.lookEnabled() ? next() : res.status(404).json({ error: "Not found" }));
   const applyGate: Middleware = (_req, res, next) => (deps.applyEnabled() ? next() : res.status(404).json({ error: "Not found" }));
   const bodyOf = (req: any): Record<string, unknown> => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
@@ -48,7 +51,7 @@ export function registerFleetUpdateRoutes(app: express.Express, deps: FleetRoute
   });
 
   // Starts the update of the programs named (all the ones the plan marks to update when none is named). Answers at once; the progress is in GET.
-  app.post("/api/admin/fleet-update/apply", apiRateLimiter, authenticate, requireAdmin, applyGate, (req: any, res) => {
+  app.post("/api/admin/fleet-update/apply", apiRateLimiter, authenticate, requireAdmin, applyGate, guard, (req: any, res) => {
     const body = bodyOf(req);
     if (body.confirm !== true) return res.status(400).json({ error: "apply needs confirm: true" });
     const detail = { action: "apply", services: Array.isArray(body.services) ? body.services.slice(0, 60) : "all" };
@@ -63,7 +66,7 @@ export function registerFleetUpdateRoutes(app: express.Express, deps: FleetRoute
 
   // Takes up one program whose step was cut (or that failed), from its first step; with `rollback: true`, goes back to the version kept (root helper only).
   // The one-time code of the root helper is passed on to it and is never written to the audit record.
-  app.post("/api/admin/fleet-update/resume", apiRateLimiter, authenticate, requireAdmin, applyGate, (req: any, res) => {
+  app.post("/api/admin/fleet-update/resume", apiRateLimiter, authenticate, requireAdmin, applyGate, guard, (req: any, res) => {
     const body = bodyOf(req);
     if (body.confirm !== true) return res.status(400).json({ error: "resume needs confirm: true" });
     const goBack = body.rollback === true;

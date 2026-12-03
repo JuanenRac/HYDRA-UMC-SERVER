@@ -22,11 +22,14 @@ export interface SelfUpdateRouteDeps {
   /** Whether applying and going back are on (maintenance.enabled). */
   applyEnabled: () => boolean;
   selfUpdate: SelfUpdate;
+  /** The proof of a recent sign-in asked before applying or going back (src/updateGuard.ts); none when absent. */
+  guard?: Middleware;
   audit?: { record: (event: AuditEvent) => unknown };
 }
 
 export function registerSelfUpdateRoutes(app: express.Express, deps: SelfUpdateRouteDeps): void {
   const { authenticate, requireAdmin, selfUpdate, audit } = deps;
+  const guard: Middleware = deps.guard ?? ((_req, _res, next) => next());
   const lookGate: Middleware = (_req, res, next) => (deps.lookEnabled() ? next() : res.status(404).json({ error: "Not found" }));
   const applyGate: Middleware = (_req, res, next) => (deps.applyEnabled() ? next() : res.status(404).json({ error: "Not found" }));
   const bodyOf = (req: any): Record<string, unknown> => (req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {});
@@ -66,10 +69,10 @@ export function registerSelfUpdateRoutes(app: express.Express, deps: SelfUpdateR
     }
   };
 
-  app.post("/api/admin/self-update/apply", apiRateLimiter, authenticate, requireAdmin, applyGate, (req: any, res) => {
+  app.post("/api/admin/self-update/apply", apiRateLimiter, authenticate, requireAdmin, applyGate, guard, (req: any, res) => {
     return begin("apply", req, res);
   });
-  app.post("/api/admin/self-update/rollback", apiRateLimiter, authenticate, requireAdmin, applyGate, (req: any, res) => {
+  app.post("/api/admin/self-update/rollback", apiRateLimiter, authenticate, requireAdmin, applyGate, guard, (req: any, res) => {
     return begin("rollback", req, res);
   });
 }
