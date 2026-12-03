@@ -68,14 +68,9 @@ export class SignInLedger {
   }
 }
 
-let shared = new SignInLedger();
+const shared = new SignInLedger();
 /** The ledger the sign-in route writes and the guard reads. */
 export const signInLedger = (): SignInLedger => shared;
-/** Tests only: a fresh ledger (with a clock of their own). */
-export function resetSignInLedger(now?: () => number): SignInLedger {
-  shared = new SignInLedger(now);
-  return shared;
-}
 
 export type GuardCode = "REAUTH_REQUIRED" | "SECOND_FACTOR_REQUIRED" | "SECOND_FACTOR_NOT_SET_UP";
 export interface GuardRefusal { status: 403; code: GuardCode; error: string }

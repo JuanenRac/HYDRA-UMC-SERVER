@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { SecurityConfig, SecurityConfigError, type SecurityFile } from "../src/securityConfig.ts";
 import { registerFleetUpdateRoutes } from "../src/routes/fleetUpdateRoutes.ts";
 import { registerSelfUpdateRoutes } from "../src/routes/selfUpdateRoutes.ts";
-import { GUARD_DEFAULT_SECONDS, SignInLedger, guardRefusal, updateGuard, updateGuardSettings } from "../src/updateGuard.ts";
+import { GUARD_DEFAULT_SECONDS, SignInLedger, guardRefusal, signInLedger, updateGuard, updateGuardSettings } from "../src/updateGuard.ts";
 
 // The proof asked before the programs of the device are updated from Studio: a recent sign-in of the same account, with a one-time code. See src/updateGuard.ts.
 
@@ -81,6 +81,20 @@ test("the middleware lets a proven request through and answers 403 with the code
   ledger.record("a", true);
   assert.equal(run({ user: { id: "a" } }).passed, true);
   assert.deepEqual(refusals, ["REAUTH_REQUIRED"]);
+});
+
+test("without a ledger of its own the middleware reads the one the sign-in route writes", () => {
+  const guard = updateGuard({ settings: () => both, accountOf: (req) => req.user.id, secondFactorOn: () => true });
+  const run = (id: string) => {
+    const res: any = { status() { return this; }, json() { return this; } };
+    let passed = false;
+    guard({ user: { id } }, res, () => { passed = true; });
+    return passed;
+  };
+  assert.equal(run("shared-account"), false);
+  signInLedger().record("shared-account", true);
+  assert.equal(run("shared-account"), true);
+  signInLedger().forget("shared-account");
 });
 
 type Handler = (req: any, res: any, next?: any) => Promise<unknown> | unknown;
