@@ -52,7 +52,7 @@ RULES = [
      re.compile(r"\bSecureField\s*\("),
      re.compile(r"eye(\.slash)?\"|showPassword|isSecure|revealed|\breveal\b", re.I)),
     ("qml-echomode",
-     re.compile(r"echoMode\s*:\s*(TextInput\.)?(Password|PasswordEchoOnEdit)\b|echoMode\s*:\s*[^\n]*\?\s*TextInput\.Password"),
+     re.compile(r"echoMode\s*:\s*(TextInput\.)?(Password|PasswordEchoOnEdit)\b|echoMode\s*:[^\n]*TextInput\.Password"),
      re.compile(r"TextInput\.Normal|\brevealed\b|showPassword|eye|reveal", re.I)),
     ("qt-echomode",
      re.compile(r"QLineEdit\.(EchoMode\.)?Password|EchoMode\.Password"),
