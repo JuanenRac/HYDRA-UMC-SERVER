@@ -11,6 +11,7 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, UserCog, Users as UsersIcon } from 'lucide-react';
 import { apiFetch } from '../api';
+import { PasswordInput } from '../PasswordInput';
 
 interface UserEntry {
   username: string;
@@ -114,8 +115,7 @@ export function UsersTab({ onAuthError, currentUsername }: { onAuthError: (err: 
                       <option value="admin">admin</option>
                     </select>
                   </div>
-                  <input
-                    type="password"
+                  <PasswordInput
                     placeholder="New password (leave blank to keep current)"
                     value={editPassword}
                     onChange={e => setEditPassword(e.target.value)}
@@ -185,8 +185,7 @@ export function UsersTab({ onAuthError, currentUsername }: { onAuthError: (err: 
             <option value="admin">admin</option>
           </select>
         </div>
-        <input
-          type="password"
+        <PasswordInput
           placeholder="Password"
           value={newPassword}
           onChange={e => setNewPassword(e.target.value)}

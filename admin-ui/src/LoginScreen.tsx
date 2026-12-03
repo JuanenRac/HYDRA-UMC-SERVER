@@ -6,6 +6,7 @@
 import { useState } from 'react';
 import { Server, ShieldAlert } from 'lucide-react';
 import { apiFetch, ApiError } from './api';
+import { PasswordInput } from './PasswordInput';
 
 export function LoginScreen({ onLogin, onError }: { onLogin: (token: string) => void; onError: (msg: string) => void }) {
   const [username, setUsername] = useState('');
@@ -56,8 +57,7 @@ export function LoginScreen({ onLogin, onError }: { onLogin: (token: string) => 
         </div>
         <div className="flex flex-col gap-1">
           <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Password</label>
-          <input
-            type="password"
+          <PasswordInput
             value={password}
             onChange={e => setPassword(e.target.value)}
             className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 outline-none focus:border-sky-500"
