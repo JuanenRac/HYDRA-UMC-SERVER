@@ -105,7 +105,6 @@ function fakeApp() {
   const app: any = {
     get(p: string, ...h: Handler[]) { routes[`GET ${p}`] = h; },
     post(p: string, ...h: Handler[]) { routes[`POST ${p}`] = h; },
-    put() {}, delete() {}, patch() {},
   };
   const call = async (key: string, req: any) => {
     const res: any = new EventEmitter();
@@ -127,11 +126,9 @@ const requireAdmin = ((_req: any, _res: any, next: any) => next()) as any;
 
 test("the routes that apply, take up or go back stop at the guard before touching anything, and the look and the 404 of a switch that is off come first", async () => {
   const touched: string[] = [];
-  const fleet: any = {
-    busy: false, read: () => null, plan: async () => { touched.push("plan"); return null; },
-    apply: async () => { touched.push("apply"); return {}; }, resume: async () => { touched.push("resume"); return {}; }, rollback: async () => { touched.push("rollback"); return {}; },
-  };
-  const self: any = { report: async () => ({}), current: async () => null, start: async () => { touched.push("self"); return { id: "j" }; } };
+  // nothing but the look is ever reached: the other methods are not there, so reaching one would fail the test
+  const fleet: any = { plan: async () => { touched.push("plan"); return null; } };
+  const self: any = {};
   const { app, call } = fakeApp();
   const deny = ((_req: any, res: any) => res.status(403).json({ error: "no", code: "REAUTH_REQUIRED" })) as any;
   let applyOn = true;
