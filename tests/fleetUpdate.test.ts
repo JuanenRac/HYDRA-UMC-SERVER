@@ -119,6 +119,34 @@ test("applying starts the tool detached for the programs asked, in the order of 
   } finally { done(); }
 });
 
+test("the wait between two starts is off by default, is read from the file within its limits, and when on refuses a second start too soon", async () => {
+  assert.equal(fleetSettings({}, "/data").minApplySeconds, 0);
+  for (const bad of ["300", -5, Number.NaN, null, {}]) assert.equal(fleetSettings({ minApplySeconds: bad }, "/data").minApplySeconds, 0, String(bad));
+  assert.equal(fleetSettings({ minApplySeconds: 90.9 }, "/data").minApplySeconds, 90);
+  assert.equal(fleetSettings({ minApplySeconds: 99999 }, "/data").minApplySeconds, 3600);
+  const { dir, done } = scratch();
+  try {
+    const m = machine(dir);
+    await m.fleet.plan();
+    await m.fleet.apply(["datalake"]);
+    m.clock.now += 20_000;
+    m.write(file("done", [row("datalake", { state: "done" })], { mode: "run" }));
+    m.write(file("planned", [row("datalake")]));
+    await m.fleet.apply(["datalake"]);
+    assert.equal(m.launches.length, 2, "with the wait off a start right after the last one is the business of the other rules only");
+    m.settings.minApplySeconds = 120;
+    m.clock.now += 20_000;
+    m.write(file("planned", [row("datalake")]));
+    await assert.rejects(m.fleet.apply(["datalake"]), (e: unknown) => e instanceof FleetUpdateError && e.status === 409 && /moment ago/.test(e.message));
+    await assert.rejects(m.fleet.resume("datalake"), (e: unknown) => e instanceof FleetUpdateError && e.status === 409);
+    assert.equal(m.launches.length, 2, "nothing was started by a refused request");
+    m.clock.now += 101_000;
+    m.write(file("planned", [row("datalake")]));
+    await m.fleet.apply(["datalake"]);
+    assert.equal(m.launches.length, 3);
+  } finally { done(); }
+});
+
 test("an old plan is not applied", async () => {
   const { dir, done } = scratch();
   try {

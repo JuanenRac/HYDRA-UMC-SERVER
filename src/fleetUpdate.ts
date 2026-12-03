@@ -50,12 +50,16 @@ export interface FleetFile {
   python?: unknown;
   stateFile?: unknown;
   helper?: unknown;
+  /** Seconds that must pass between two starts of an update (0, the default, asks for no wait). */
+  minApplySeconds?: unknown;
 }
 
 export interface FleetSettings {
   tool: string; python: string; stateFile: string;
   /** Off by default. On: the work is done by the helper unit of the device, asked through `requestFile`; `tool` and `python` are then not used by this server. */
   helper: boolean; requestFile: string; answerFile: string;
+  /** Off (0) by default. Above 0: an update, a take-up or a way back is refused with 409 while less than this many seconds have passed since the last one was started. */
+  minApplySeconds: number;
 }
 
 export function fleetSettings(file: FleetFile | undefined, dataPath: string, home: string = os.homedir()): FleetSettings {
@@ -68,6 +72,7 @@ export function fleetSettings(file: FleetFile | undefined, dataPath: string, hom
     helper: file?.helper === true,
     requestFile: path.join(path.dirname(stateFile), "request.json"),
     answerFile: `${stateFile}.done`,
+    minApplySeconds: typeof file?.minApplySeconds === "number" && Number.isFinite(file.minApplySeconds) ? Math.min(3600, Math.max(0, Math.floor(file.minApplySeconds))) : 0,
   };
 }
 
@@ -163,6 +168,7 @@ export class FleetUpdate {
   private readonly deps: FleetDeps;
   private planning = false;
   private launchedAt = 0;
+  private lastApplyAt: number | null = null;
   private lastLaunch: { at: number; outFile: string; seen: string } | null = null;
 
   constructor(deps: FleetDeps) {
@@ -284,6 +290,7 @@ export class FleetUpdate {
     const report = this.read();
     if (!report) throw new FleetUpdateError(409, "Look first: there is no plan");
     if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
+    this.spaced();
     if (report.state === "planned" && (this.now() - Date.parse(report.updatedAt)) / 1000 > FLEET_PLAN_MAX_AGE_SECONDS) throw new FleetUpdateError(409, "The plan is old: look again first");
     const wanted = this.validNames(names, report, (row) => row.action === "update");
     if (wanted.length === 0) throw new FleetUpdateError(409, "There is nothing to update");
@@ -295,6 +302,7 @@ export class FleetUpdate {
     const report = this.read();
     if (!report) throw new FleetUpdateError(409, "Look first: there is no plan");
     if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
+    this.spaced();
     const wanted = this.validNames([name], report, (row) => row.state === "interrupted" || row.state === "failed" || row.state === "rolled_back" || row.state === "blocked");
     if (wanted.length !== 1) throw new FleetUpdateError(409, "That program has nothing to take up");
     return this.launch(["resume", "--yes", "--only", wanted[0]], this.confirmed(report, confirmation));
@@ -306,6 +314,7 @@ export class FleetUpdate {
     if (!report) throw new FleetUpdateError(409, "Look first: there is no plan");
     if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
     if (report.helper !== "root" || !this.deps.settings().helper) throw new FleetUpdateError(409, "Going back needs the root helper of the device");
+    this.spaced();
     const wanted = this.validNames([name], report, (row) => row.previous !== undefined);
     return this.launch(["rollback", "--yes", "--only", wanted[0]], this.confirmed(report, confirmation));
   }
@@ -333,7 +342,22 @@ export class FleetUpdate {
     return chosen;
   }
 
+  /** The wait between two starts (`fleetUpdate.minApplySeconds`, off by default): a second start too soon is refused before anything is written. */
+  private spaced(): void {
+    const wait = this.deps.settings().minApplySeconds;
+    if (wait > 0 && this.lastApplyAt !== null && this.now() - this.lastApplyAt < wait * 1000) {
+      throw new FleetUpdateError(409, `Another update was started a moment ago: wait ${Math.ceil(wait - (this.now() - this.lastApplyAt) / 1000)} seconds`);
+    }
+  }
+
+  /** Starts the tool; a start that fails does not use up the wait. */
   private async launch(args: string[], confirmation: { planId?: string; code?: string } = {}): Promise<FleetReport> {
+    const before = this.lastApplyAt;
+    this.lastApplyAt = this.now();
+    try { return await this.startTool(args, confirmation); } catch (error) { this.lastApplyAt = before; throw error; }
+  }
+
+  private async startTool(args: string[], confirmation: { planId?: string; code?: string } = {}): Promise<FleetReport> {
     const settings = this.deps.settings();
     const id = this.newId();
     const folder = path.dirname(settings.stateFile);
