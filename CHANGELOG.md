@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- **A wait between two starts of an update of the programs of the device, off by default:** `fleetUpdate.minApplySeconds` (0 to 3600, `0` asks for no wait) makes `POST /api/admin/fleet-update/apply` and `/resume` answer 409 and start nothing while less than that time has passed since the last start; a start that failed does not use up the wait. Test added.
+
 ## [0.8.3.6] - Stricter checks on settings, accounts and uploaded files
 
 - **The motion request of version 2.0, off by default and clipped to the presets of the safety file:** `POST /api/robot/:id/motion` takes a declarative `MotionRequest` (a joint move, a jog, a home or a controlled stop ramp), validates it whole, takes the stricter of the request and the preset for every value and answers with `effective` and `clipped`; a value that is not understood refuses the whole request and no zero or null means no limit. It is carried out through the command route, so the claim, the revision, the arming of the jog, a disabled robot, the latch of the global stop and the limits of the jog apply unchanged, and the emergency stop never goes through it. `GET /api/motion/capability` says whether it is on. The `motion` section of `data/safety-limits.json` holds the switch (false as shipped), the presets (slow 50, medium 150, fast 250 mm/s of the tool, hard ceiling 250), the highest preset the machine allows (`slow`) and the types it takes; a section that is not valid keeps the feature off and the rest of the file in force. Evidence: simulator; the numbers are not measured on a robot.
