@@ -9,6 +9,7 @@ import { findUser, verifyPassword, NO_ACCOUNT_HASH, effectiveTokenVersion, effec
 import { issueRefreshToken, consumeRefreshToken, peekRefreshToken, revokeRefreshToken } from "../refresh_tokens";
 import { authFailuresTotal } from "../metrics";
 import { totpStore } from "../totp";
+import { signInLedger } from "../updateGuard";
 import { connectionTracker, identify, originOf, type Sighting } from "../connections";
 import { outsideNeedsSecondFactor, type TrustedNetworksSettings } from "../trustedNetworks";
 import { signLoginToken, signDeviceLoginToken, asyncHandler, loginRateLimiter, refreshRateLimiter, jwksRateLimiter } from "../auth";
@@ -117,6 +118,8 @@ export function registerAuthRoutes(app: express.Express, deps: AuthRouteDeps = {
     let clientId: string | undefined;
     tell(() => { clientId = connectionTracker().login(sightingOf(req, user.username), factor.enabled(effectiveId(user))); });
     const refreshToken = issueRefreshToken(user, clientId);
+    // Remembered in memory so that updating the device from Studio can ask for a RECENT sign-in with the password and a code (src/updateGuard.ts).
+    signInLedger().record(effectiveId(user), factor.enabled(effectiveId(user)));
     res.json({ success: true, token, refreshToken, role: user.role });
   }));
 

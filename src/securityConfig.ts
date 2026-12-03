@@ -191,6 +191,7 @@ export interface EcosystemHealthFile {
 /** The gateway to the machine bridges (GET /api/bridges, POST /api/bridges/:name/cmd/:verb, src/bridgeGateway.ts). */
 import type { BridgeGatewayFile } from "./bridgeGateway";
 import { resolveTrustedNetworks, type TrustedNetworksFile, type TrustedNetworksSettings } from "./trustedNetworks";
+import { GUARD_MAX_SECONDS, GUARD_MIN_SECONDS, updateGuardSettings } from "./updateGuard";
 export type { TrustedNetworksFile };
 export type { BridgeGatewayFile };
 
@@ -266,6 +267,12 @@ export interface MaintenanceFile {
   python?: string;
   /** How long one run may take, in seconds (10 to 1800; 300 by default). Read from the file only. */
   timeoutSeconds?: number;
+  /** Updating from Studio asks for a recent sign-in with the password (default: yes, see src/updateGuard.ts). */
+  requireReauth?: boolean;
+  /** ...and for a second-factor code in that sign-in (default: yes; the account must have the second factor on). */
+  requireTotp?: boolean;
+  /** How recent that sign-in must be, in seconds (30 to 3600; 300 by default). */
+  reauthSeconds?: number;
 }
 
 /** The settings file of the loaded-model reports of HYDRA-UMC-DETECTION-HEF, which this server writes and that service re-reads while it runs. */
@@ -1198,7 +1205,7 @@ export interface SecuritySnapshot {
   deviceTokens: { enabled: { value: boolean; source: Source } };
   updateCheck: { enabled: { value: boolean; source: Source } };
   discovery: { advertiseAddress: { value: boolean; source: Source } };
-  maintenance: { enabled: { value: boolean; source: Source } };
+  maintenance: { enabled: { value: boolean; source: Source }; requireReauth: { value: boolean }; requireTotp: { value: boolean }; reauthSeconds: { value: number } };
   atc: { resetEnabled: { value: boolean; source: Source } };
   detectionHef: { acceptLoadedReports: { value: boolean; source: Source } };
   /** How the sign-in tokens are signed; the overlap of a rotation is edited in the configuration file. */
@@ -1696,7 +1703,12 @@ export class SecurityConfig {
       deviceTokens: { enabled: resolveDeviceTokens(this.options.env.deviceTokens, this.file) },
       updateCheck: { enabled: resolveUpdateCheck(this.options.env.updateCheck, this.file) },
       discovery: { advertiseAddress: resolveAdvertiseAddress(this.options.env.advertiseAddress, this.file) },
-      maintenance: { enabled: resolveMaintenance(this.options.env.maintenance, this.file) },
+      maintenance: {
+        enabled: resolveMaintenance(this.options.env.maintenance, this.file),
+        requireReauth: { value: updateGuardSettings(this.file.maintenance).requireReauth },
+        requireTotp: { value: updateGuardSettings(this.file.maintenance).requireTotp },
+        reauthSeconds: { value: updateGuardSettings(this.file.maintenance).seconds },
+      },
       atc: { resetEnabled: resolveAtcReset(this.options.env.atcReset, this.file) },
       detectionHef: { acceptLoadedReports: resolveDetectionHefReports(this.file) },
       auth: { jwtAlgorithm: resolveJwtAlgorithm(this.options.env.jwtAlgorithm, this.file), acceptHs256: resolveJwtAcceptHs256(this.options.env.jwtAcceptHs256, this.file), keyOverlapSeconds: resolveKeyOverlapSeconds(this.file), serviceIdentity: { enabled: resolveServiceIdentity(this.options.env.serviceIdentity, this.file) } },
@@ -2122,6 +2134,21 @@ export class SecurityConfig {
           warnings.push("maintenance_on");
         }
         merged.enabled = maintenancePatch.enabled;
+      }
+      // The proof asked before an update from Studio (src/updateGuard.ts): turning it down is a security decision, so it is only possible with confirm.
+      for (const key of ["requireReauth", "requireTotp"] as const) {
+        if (maintenancePatch[key] === undefined) continue;
+        if (typeof maintenancePatch[key] !== "boolean") throw new SecurityConfigError(400, `maintenance.${key} must be true or false`);
+        if (maintenancePatch[key] === false && merged[key] !== false) {
+          if (maintenancePatch.confirm !== true) throw new SecurityConfigError(400, `Turning off maintenance.${key} needs confirm: true`);
+          warnings.push("update_guard_weakened");
+        }
+        merged[key] = maintenancePatch[key];
+      }
+      if (maintenancePatch.reauthSeconds !== undefined) {
+        const seconds = maintenancePatch.reauthSeconds;
+        if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < GUARD_MIN_SECONDS || seconds > GUARD_MAX_SECONDS) throw new SecurityConfigError(400, `maintenance.reauthSeconds must be a whole number from ${GUARD_MIN_SECONDS} to ${GUARD_MAX_SECONDS}`);
+        merged.reauthSeconds = seconds;
       }
       next.maintenance = merged;
     }

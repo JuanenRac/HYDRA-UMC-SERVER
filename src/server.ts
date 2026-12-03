@@ -42,7 +42,9 @@ import { reloadDispatcher, resolveReload, type ReloadFile } from "./dispatcherRe
 import { registerUpstreamRoutes } from "./routes/upstreamRoutes";
 import { channelFromEnv, type OpsAgentChannel } from "./opsAgentChannel";
 import { realSettings, redactSettingsSecrets, setCameraCredentialsViaEnv } from "./serverPolicy";
-import { ensureSeedUser, findUser, verifyPassword } from "./users";
+import { effectiveId, ensureSeedUser, findUser, verifyPassword } from "./users";
+import { updateGuard, updateGuardSettings } from "./updateGuard";
+import { totpStore } from "./totp";
 import { pruneExpiredRefreshTokens } from "./refresh_tokens";
 import { SafetyLimits, JogArming } from "./safetyLimits";
 import { registerSafetyRoutes } from "./routes/safetyRoutes";
@@ -704,21 +706,28 @@ async function startServer() {
   registerUpdateRoutes(app, { authenticate, requireAdmin, enabled: () => security.updateCheckEnabled(), getStatus: () => getEcosystemStatus(), config: () => (loadServerConfig() as { updateCheck?: UpdateCheckSettings }).updateCheck,
     manifestKeysFile: () => (loadServerConfig() as { updateManifest?: { trustedKeysFile?: string } }).updateManifest?.trustedKeysFile, requireAsymmetricSignature: () => security.productionRequireAsymmetricSignature() });
 
+  // The proof asked before applying, taking up, going back, installing or pruning from Studio: a recent sign-in with the password and a one-time code (maintenance.requireReauth / requireTotp, on by default; src/updateGuard.ts).
+  const applyGuard = updateGuard({
+    settings: () => updateGuardSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance),
+    accountOf: (req) => effectiveId(req.user), secondFactorOn: (id) => totpStore().enabled(id),
+    refused: (req, refusal) => audit?.record({ type: "update-guard", outcome: "refused", userId: req.user?.id, username: req.user?.username, ip: req.ip, detail: { code: refusal.code, route: String(req.path ?? "").slice(0, 60) } }),
+  });
+
   // Install, go back and prune the releases of the programs installed here, behind a switch of Server Admin (maintenance.enabled, off by default: 404).
-  registerMaintenanceRoutes(app, { authenticate, requireAdmin, enabled: () => security.maintenanceEnabled(), audit, maintenance: new Maintenance({ settings: () => maintenanceSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance, dataPath) }) });
+  registerMaintenanceRoutes(app, { authenticate, requireAdmin, guard: applyGuard, enabled: () => security.maintenanceEnabled(), audit, maintenance: new Maintenance({ settings: () => maintenanceSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance, dataPath) }) });
 
   // Update the programs of this machine from Studio, step by step: the newest signed release of each (the look is updateCheck.enabled, applying is maintenance.enabled; both off by default: 404).
   // The package is checked by the family's own check and installed by the deploy tool above, which keeps the earlier release, restarts only that program and goes back when it does not hold.
   const maintenanceNow = () => maintenanceSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance, dataPath);
   const runningVersion = (): string | null => { try { return JSON.parse(fs.readFileSync(path.join(process.cwd(), "package.json"), "utf-8")).version ?? null; } catch { return null; } };
   registerSelfUpdateRoutes(app, {
-    authenticate, requireAdmin, audit, lookEnabled: () => security.updateCheckEnabled(), applyEnabled: () => security.maintenanceEnabled(),
+    authenticate, requireAdmin, audit, guard: applyGuard, lookEnabled: () => security.updateCheckEnabled(), applyEnabled: () => security.maintenanceEnabled(),
     selfUpdate: new SelfUpdate({ settings: () => selfUpdateSettings((loadServerConfig() as { selfUpdate?: SelfUpdateFile }).selfUpdate), maintenance: maintenanceNow, dataPath, installed: installedReader(maintenanceNow, runningVersion), running: (component) => (component === "server" ? runningVersion() : null) }),
   });
 
   // Every program installed on the device, updated from Studio one after the other by tools/fleet_update.py of HYDRA-UMC-OS (the look is updateCheck.enabled, applying is maintenance.enabled; both off by default: 404).
   registerFleetUpdateRoutes(app, {
-    authenticate, requireAdmin, audit, lookEnabled: () => security.updateCheckEnabled(), applyEnabled: () => security.maintenanceEnabled(),
+    authenticate, requireAdmin, audit, guard: applyGuard, lookEnabled: () => security.updateCheckEnabled(), applyEnabled: () => security.maintenanceEnabled(),
     fleet: new FleetUpdate({ settings: () => fleetSettings((loadServerConfig() as { fleetUpdate?: FleetFile }).fleetUpdate, dataPath), runnerPrefix: () => selfUpdateSettings((loadServerConfig() as { selfUpdate?: SelfUpdateFile }).selfUpdate).runnerPrefix, dataPath }),
   });
 

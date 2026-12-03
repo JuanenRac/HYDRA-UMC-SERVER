@@ -18,11 +18,14 @@ export interface MaintenanceRouteDeps {
   requireAdmin: Middleware;
   enabled: () => boolean;
   maintenance: Maintenance;
+  /** The proof of a recent sign-in asked before install, rollback and prune (src/updateGuard.ts); none when absent. */
+  guard?: Middleware;
   audit?: { record: (event: AuditEvent) => unknown };
 }
 
 export function registerMaintenanceRoutes(app: express.Express, deps: MaintenanceRouteDeps): void {
   const { authenticate, requireAdmin, maintenance, audit } = deps;
+  const guard: Middleware = deps.guard ?? ((_req, _res, next) => next());
   const gate: Middleware = (_req, res, next) => (deps.enabled() ? next() : res.status(404).json({ error: "Not found" }));
 
   // One answer for the four routes: 200 with what the tool printed, 502 when the tool ran and failed, 400/404/409 when the request was refused before it ran.
@@ -47,13 +50,13 @@ export function registerMaintenanceRoutes(app: express.Express, deps: Maintenanc
   app.get("/api/admin/maintenance/status", apiRateLimiter, authenticate, requireAdmin, gate, (req: any, res) => {
     return respond("status", req.query.component === undefined ? {} : { component: req.query.component }, req, res);
   });
-  app.post("/api/admin/maintenance/install", apiRateLimiter, authenticate, requireAdmin, gate, (req: any, res) => {
+  app.post("/api/admin/maintenance/install", apiRateLimiter, authenticate, requireAdmin, gate, guard, (req: any, res) => {
     return respond("install", bodyOf(req), req, res);
   });
-  app.post("/api/admin/maintenance/rollback", apiRateLimiter, authenticate, requireAdmin, gate, (req: any, res) => {
+  app.post("/api/admin/maintenance/rollback", apiRateLimiter, authenticate, requireAdmin, gate, guard, (req: any, res) => {
     return respond("rollback", bodyOf(req), req, res);
   });
-  app.post("/api/admin/maintenance/prune", apiRateLimiter, authenticate, requireAdmin, gate, (req: any, res) => {
+  app.post("/api/admin/maintenance/prune", apiRateLimiter, authenticate, requireAdmin, gate, guard, (req: any, res) => {
     return respond("prune", bodyOf(req), req, res);
   });
 }
