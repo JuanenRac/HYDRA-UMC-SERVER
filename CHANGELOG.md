@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **Every password field of the admin panel has an eye:** the sign-in and the two password fields of the Users tab can show what was typed and hide it again (hidden by default, label in the eight languages, password managers keep working). A test fails when a bare password input is added, and a new check (tools/check_password_eye.py, run by its own workflow) does the same in CI.
 - **A wait between two starts of an update of the programs of the device, off by default:** `fleetUpdate.minApplySeconds` (0 to 3600, `0` asks for no wait) makes `POST /api/admin/fleet-update/apply` and `/resume` answer 409 and start nothing while less than that time has passed since the last start; a start that failed does not use up the wait. Test added.
 
 ## [0.8.3.6] - Stricter checks on settings, accounts and uploaded files

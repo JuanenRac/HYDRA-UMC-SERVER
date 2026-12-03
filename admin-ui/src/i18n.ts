@@ -12,6 +12,8 @@ export type Language = (typeof LANGUAGES)[number];
 
 export const MESSAGES: Record<Language, Record<string, string>> = {
   "en": {
+    "pw_show": "Show the password",
+    "pw_hide": "Hide the password",
     "title": "Access options",
     "source_env": "Set in the environment of the server (locked)",
     "source_config": "Saved from this screen",
@@ -144,6 +146,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "The link is too long."
   },
   "es": {
+    "pw_show": "Mostrar la contraseña",
+    "pw_hide": "Ocultar la contraseña",
     "title": "Opciones de acceso",
     "source_env": "Definido en el entorno del servidor (bloqueado)",
     "source_config": "Guardado desde esta pantalla",
@@ -276,6 +280,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "El enlace es demasiado largo."
   },
   "de": {
+    "pw_show": "Passwort anzeigen",
+    "pw_hide": "Passwort verbergen",
     "title": "Zugriffsoptionen",
     "source_env": "In der Umgebung des Servers gesetzt (gesperrt)",
     "source_config": "Von diesem Bildschirm gespeichert",
@@ -408,6 +414,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "Der Link ist zu lang."
   },
   "fr": {
+    "pw_show": "Afficher le mot de passe",
+    "pw_hide": "Masquer le mot de passe",
     "title": "Options d'accès",
     "source_env": "Défini dans l'environnement du serveur (verrouillé)",
     "source_config": "Enregistré depuis cet écran",
@@ -540,6 +548,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "Le lien est trop long."
   },
   "it": {
+    "pw_show": "Mostra la password",
+    "pw_hide": "Nascondi la password",
     "title": "Opzioni di accesso",
     "source_env": "Impostato nell'ambiente del server (bloccato)",
     "source_config": "Salvato da questa schermata",
@@ -672,6 +682,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "Il link è troppo lungo."
   },
   "ja": {
+    "pw_show": "パスワードを表示",
+    "pw_hide": "パスワードを隠す",
     "title": "アクセスオプション",
     "source_env": "サーバーの環境で設定済み（ロック）",
     "source_config": "この画面から保存",
@@ -804,6 +816,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "リンクが長すぎます。"
   },
   "zh": {
+    "pw_show": "显示密码",
+    "pw_hide": "隐藏密码",
     "title": "访问选项",
     "source_env": "已在服务器环境中设置（锁定）",
     "source_config": "已从此界面保存",
@@ -936,6 +950,8 @@ export const MESSAGES: Record<Language, Record<string, string>> = {
     "pair_problem_too_long": "链接过长。"
   },
   "pt": {
+    "pw_show": "Mostrar a palavra-passe",
+    "pw_hide": "Ocultar a palavra-passe",
     "title": "Opções de acesso",
     "source_env": "Definido no ambiente do servidor (bloqueado)",
     "source_config": "Guardado a partir deste ecrã",
