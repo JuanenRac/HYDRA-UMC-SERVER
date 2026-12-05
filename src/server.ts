@@ -51,6 +51,8 @@ import { registerSafetyRoutes } from "./routes/safetyRoutes";
 import { registerMotionRoutes } from "./routes/motionRoutes";
 import { makePresenceGate, registerPresenceRoutes } from "./routes/presenceRoutes";
 import { registerConfirmationRoutes } from "./routes/confirmationRoutes";
+import { registerToolTurnRoutes } from "./routes/toolTurnRoutes";
+import { getSystemMetrics } from "./systemMetrics";
 import { confirmationEnabled, loadConfirmationKey } from "./humanConfirmation";
 import { OperatorPresence, presenceSettings } from "./operatorPresence";
 import { listClaims } from "./claimPolicy";
@@ -582,6 +584,18 @@ async function startServer() {
     enabled: () => confirmationEnabled(),
     key: () => loadConfirmationKey(process.env.HYDRA_UMC_HUMAN_CONFIRMATION_KEY_FILE || path.join(os.homedir(), ".hydra-umc-keys", "human-confirmation.key")),
     audit,
+  });
+  // One turn of a language model with its tools (POST /api/assistant/tool-turn), off unless HYDRA_UMC_TOOL_LOOP_CONFIG names a file that switches it on. Every call is checked
+  // by the cognitive node and only the read-only readers below can be carried out.
+  registerToolTurnRoutes(app, {
+    authenticate, requireOperator, rateLimiter: sensitiveRateLimiter, audit,
+    readers: {
+      system_status: async () => { const m = await getSystemMetrics(); return { cpuLoad: m.cpu_load, memoryUsage: m.memory_usage, uptime: m.uptime }; },
+      list_robots: () => {
+        const settings = getSettings() as { controllers?: { robots?: { id?: unknown; name?: unknown }[] }[] } | undefined;
+        return (settings?.controllers ?? []).flatMap((c) => (c.robots ?? []).map((r) => ({ id: r.id, name: String(r.name ?? "").slice(0, 64) }))).slice(0, 64);
+      },
+    },
   });
   setInterval(() => { try { operatorPresence.tick(); } catch (error) { industrialLog(`[PRESENCE] the check failed (${error instanceof Error ? error.message : "unknown error"}).`); } }, 1000).unref();
 

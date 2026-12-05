@@ -178,6 +178,7 @@ export const QUERY_PARAMETERS = {
 };
 
 export const REQUESTS = {
+  "POST /api/assistant/tool-turn": { required: ["text"], fields: { text: str, locale: str } },
   "POST /api/operator/confirmations": { required: ["action", "job_id", "confirm"], fields: { action: str, job_id: str, confirm: { type: "boolean", enum: [true] }, ttl_seconds: int } },
   "POST /api/login": { required: ["username", "password"], fields: { username: str, password: str, totp: str } },
   "POST /api/totp/begin": { required: ["password"], fields: { password: str } },
@@ -282,6 +283,8 @@ export const EXTRA_STATUSES = {
   "GET /api/operator/presence": [403, 404],
   // 404 while HYDRA_UMC_HUMAN_CONFIRMATION is off, 403 for a viewer, 503 with no usable key.
   "POST /api/operator/confirmations": [400, 403, 404, 503],
+  // 404 while the tool loop is off, 403 for a viewer.
+  "POST /api/assistant/tool-turn": [400, 403, 404, 502, 503],
   // 404 while bridgeGateway.enabled is off (as if the routes did not exist), 403 for a viewer on the command.
   "GET /api/bridges": [404],
   "GET /api/bridges/{name}/state": [404, 503],
@@ -299,6 +302,7 @@ export const EMPTY_BODY_STATUSES = {
   "POST /api/operator/presence": [404],
   "GET /api/operator/presence": [404],
   "POST /api/operator/confirmations": [404],
+  "POST /api/assistant/tool-turn": [404],
   "GET /api/bridges": [404],
   "GET /api/bridges/{name}/state": [],
   "POST /api/bridges/{name}/cmd/{verb}": [],
