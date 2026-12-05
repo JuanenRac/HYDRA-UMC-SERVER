@@ -15,7 +15,7 @@ export interface ToolTurnRouteDeps {
   authenticate: Middleware;
   requireOperator: Middleware;
   readers: TurnDeps["readers"];
-  audit?: { record(entry: { type: string; outcome: "ok" | "refused"; userId?: unknown; username?: string; ip?: string; detail?: unknown }): void };
+  audit?: { record(entry: { type: string; outcome: "ok" | "refused"; userId?: unknown; username?: string; ip?: string; detail?: Record<string, unknown> }): void };
   rateLimiter?: Middleware;
   config?: () => ConfigState;
   fetcher?: typeof fetch;
