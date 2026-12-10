@@ -294,10 +294,16 @@ export async function ensureSeedUser(): Promise<void> {
     const problem = bootstrapPasswordProblem(password ?? "", username ?? "");
     if (problem) throw new Error(`Production first start refused: ${problem}`);
   }
+  // Outside production with no password given: a random one, shown once. A known one would open every such server.
+  const generated = password ? "" : crypto.randomBytes(12).toString("base64url");
   saveUsers([
-    { id: crypto.randomUUID(), username: username || "admin", passwordHash: await hashPassword(password || "admin"), role: "admin", createdAt: new Date().toISOString(), tokenVersion: 1 },
+    { id: crypto.randomUUID(), username: username || "admin", passwordHash: await hashPassword(password || generated), role: "admin", createdAt: new Date().toISOString(), tokenVersion: 1 },
   ]);
-  console.log("[Users] Initial administrator account created from deployment configuration.");
+  console.log(
+    generated
+      ? `[Users] Initial administrator account "${username || "admin"}" created with the password ${generated} - it is shown only now: change it, or set HYDRA_UMC_BOOTSTRAP_ADMIN_PASSWORD before the first start.`
+      : "[Users] Initial administrator account created from deployment configuration.",
+  );
 }
 
 export function findUser(username: string): StoredUser | undefined {

@@ -34,6 +34,8 @@ export const SERVICE_TOKEN_VARIABLES: Readonly<Record<string, readonly string[]>
   "datalake-admin": ["HYDRA_UMC_DATALAKE_ADMIN_TOKEN", "HYDRA_UMC_DATALAKE_TOKEN"],
   // the job dispatcher reads its token from this variable; the semantic planner asks for none
   "job-dispatcher": ["JOB_DISPATCHER_TOKEN"],
+  // the SPI bridge of the CM5 flashes the boards: without its token it only answers reads
+  "spi-bridge": ["HYDRA_UMC_SPI_BRIDGE_TOKEN"],
 };
 
 /** The first line of a token file, trimmed; empty when it cannot be read. */

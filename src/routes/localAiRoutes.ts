@@ -6,7 +6,7 @@
 // The passthrough to the local AI services, moved out of server.ts unchanged.
 import express from "express";
 import { upstreamHeaders } from "../upstreamAuth";
-import { roleForMethod } from "../serviceIdentity";
+import { personHeader, roleForMethod } from "../serviceIdentity";
 
 type Middleware = (req: any, res: any, next: any) => unknown;
 
@@ -106,12 +106,22 @@ export const READ_ONLY_SERVICE_PATHS: Readonly<Record<string, readonly string[]>
 export const EXACT_SERVICE_REQUESTS: Readonly<Record<string, readonly string[]>> = {
   "semantic-planner": ["GET /health", "POST /plan/simulate", "POST /plan/trajectory-check"],
   "job-dispatcher": ["GET /health", "GET /dispatch/eta"],
+  // the cognitive node also decides how much a program may do by itself (POST /autonomy/evaluate) and hands out the NPU: neither is for a client of this server
+  "cognitive-node": ["GET /health", "GET /status", "GET /stats", "GET /family-status", "GET /family-mqtt", "GET /tools", "GET /autonomy/policy", "GET /autonomy/audit", "GET /npu", "POST /narrative", "POST /tools/check"],
+  "vla-engine": ["GET /health", "GET /status", "GET /stats", "GET /confirmations/pending", "POST /tokens/encode", "POST /tokens/decode", "POST /trajectory/integrate", "POST /shadow/compare"],
 };
+
+/** The steps of the confirmation of a proposal of the VLA engine: a person takes them, so they are carried with that person's identity. */
+const VLA_CONFIRMATION_STEP = /^\/confirmations\/[A-Za-z0-9_-]{1,128}\/(prepare|confirm|reject)$/;
+
+export function isConfirmationStep(service: string, method: string, upstreamPath: string): boolean {
+  return service === "vla-engine" && method === "POST" && VLA_CONFIRMATION_STEP.test(upstreamPath);
+}
 
 /** Is this request allowed to go to the service? Services not in READ_ONLY_SERVICE_PATHS are forwarded as they always were. */
 export function isForwardable(service: string, method: string, upstreamPath: string): boolean {
   const exact = EXACT_SERVICE_REQUESTS[service];
-  if (exact) return exact.includes(`${method} ${upstreamPath}`);
+  if (exact) return exact.includes(`${method} ${upstreamPath}`) || isConfirmationStep(service, method, upstreamPath);
   const allowed = READ_ONLY_SERVICE_PATHS[service];
   if (!allowed) return true;
   return (method === "GET" || method === "HEAD") && allowed.includes(upstreamPath);
@@ -194,7 +204,11 @@ export function registerLocalAiRoutes(app: express.Express, deps: { authenticate
     const connectTimeout = setTimeout(() => controller.abort(), isRul && rul ? rul.timeoutMs : 10000);
     let upstream: Response;
     // the Bearer token of this service, when it has one: only this server holds it, a client never sees it
-    const headers: Record<string, string> = { ...upstreamHeaders(req.params.service, deps.env ?? process.env, undefined, roleForMethod(req.method)), ...(hasBody ? { "Content-Type": "application/json" } : {}) };
+    // A step of a confirmation goes out in the name of the person who asked, never in the name of this server: the engine takes it as that person's word.
+    // With the identity of the services off nothing is signed, and the engine refuses the step unless it was told not to ask for a person.
+    const person = isConfirmationStep(req.params.service, req.method, upstreamPath) ? personHeader((req as any).user, deps.env ?? process.env) : {};
+    const own = upstreamHeaders(req.params.service, deps.env ?? process.env, undefined, roleForMethod(req.method));
+    const headers: Record<string, string> = { ...(Object.keys(person).length > 0 ? person : own), ...(hasBody ? { "Content-Type": "application/json" } : {}) };
     try {
       upstream = await fetch(url, {
         method: req.method,

@@ -43,6 +43,16 @@ export function resolveListenAddress(env: Record<string, string | undefined>, no
   return { address: "127.0.0.1", notice: `NODE_ENV is not production: listening on 127.0.0.1 only${unknown}. Set ${DEV_BIND_VARIABLE}=all to accept other machines.` };
 }
 
+export const REQUIRE_TLS_VARIABLE = "HYDRA_UMC_REQUIRE_TLS";
+
+/** What there is to say about serving plain HTTP to other machines in production: nothing, a warning, or (with HYDRA_UMC_REQUIRE_TLS=1) a reason not to start. */
+export function plainHttpProblem(env: Record<string, string | undefined>, nodeEnv: string, tlsEnabled: boolean): { warning?: string; refuse?: string } {
+  if (tlsEnabled || resolveListenAddress(env, nodeEnv).address === "127.0.0.1") return {};
+  if ((env[REQUIRE_TLS_VARIABLE] ?? "").trim() === "1") return { refuse: `${REQUIRE_TLS_VARIABLE}=1 and TLS is off: this server does not serve passwords and tokens in clear text to the network. Turn TLS on, or unset ${REQUIRE_TLS_VARIABLE}.` };
+  if (nodeEnv !== "production") return {};
+  return { warning: `[SECURITY WARNING] TLS is off: passwords and session tokens cross the network in clear text. Turn TLS on in Server Admin (set ${REQUIRE_TLS_VARIABLE}=1 to refuse to start without it), and never expose this port to the Internet.` };
+}
+
 export function resolveListenPort(
   env: Record<string, string | undefined>,
   configPort: number | undefined,

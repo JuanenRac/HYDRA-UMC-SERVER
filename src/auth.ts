@@ -5,6 +5,7 @@
 // =============================================================================
 // Token verification, the admin gate, the async handler wrapper and the rate limiters,
 // moved out of server.ts unchanged.
+import { randomBytes } from "node:crypto";
 import rateLimit from "express-rate-limit";
 import type { RequestHandler } from "express";
 import { rateLimitSettings, securityEnvFrom, type RateLimitSettings } from "./securityConfig";
@@ -16,9 +17,9 @@ import { verifyAccessToken, signAccessToken } from "./jwtKeys";
 
 export const NODE_ENV = process.env.NODE_ENV || "development";
 
-// Development keeps a deterministic fallback so a fresh checkout can run
-// locally. Production never accepts it: a source-known signing key would let
-// anyone forge a valid token for an internet-reachable deployment.
+// Development with no JWT_SECRET signs with a key made up at each start, so a
+// fresh checkout runs locally and nobody who has read the source can forge a
+// token (sessions end when the server restarts). Production asks for a real one.
 const configuredJwtSecret = process.env.JWT_SECRET?.trim();
 export const JWT_SECRET_IS_DEFAULT = !configuredJwtSecret;
 if (NODE_ENV === "production" && JWT_SECRET_IS_DEFAULT) {
@@ -29,9 +30,9 @@ if (NODE_ENV === "production") {
   const problem = jwtSecretProblem(configuredJwtSecret ?? "");
   if (problem) throw new Error(`Production startup refused: ${problem}`);
 }
-export const JWT_SECRET = configuredJwtSecret || "hydra_industrial_secret_2026";
+export const JWT_SECRET = configuredJwtSecret || randomBytes(48).toString("base64url");
 if (JWT_SECRET_IS_DEFAULT) {
-  console.warn("[SECURITY] JWT_SECRET not set in the environment - using the built-in development default. Set a real JWT_SECRET before exposing this server beyond a trusted LAN.");
+  console.warn("[SECURITY] JWT_SECRET not set in the environment - signing with a random key for this start only, so every session ends at the next restart. Set a real JWT_SECRET.");
 }
 
 // How long a login token stays valid before the client has to log in

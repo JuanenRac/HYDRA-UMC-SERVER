@@ -18,6 +18,12 @@ test("every verify script is run by npm test or named in not_run with its reason
   }
 });
 
+test("every test file is named in test:unit, so none stops running without anybody noticing", () => {
+  const listed = new Set(JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8")).scripts["test:unit"].split(" "));
+  const onDisk = readdirSync(path.join(ROOT, "tests")).filter((f) => /\.test\.(ts|mjs)$/.test(f)).map((f) => `tests/${f}`);
+  assert.deepEqual(onDisk.filter((f) => !listed.has(f)), []);
+});
+
 test("the list has no file twice and every file exists", () => {
   const { checks } = readChecks();
   assert.equal(new Set(checks).size, checks.length);

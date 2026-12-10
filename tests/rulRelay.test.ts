@@ -172,8 +172,8 @@ test("on, a detector that is down or never answers gives 503 and does not hold t
 test("on, the estimate is asked of the anomaly detector only", async () => {
   const call = relay(rulSettings(true, undefined));
   await withDetector(estimate, async (calls) => {
-    assert.equal((await call("operator", "vla-engine", ["rul"], points)).status, 200);
-    assert.equal(calls[0].url, "http://127.0.0.1:8098/rul");
+    assert.equal((await call("operator", "detection-hef", ["rul"], points)).status, 200);
+    assert.equal(calls[0].url, "http://127.0.0.1:8093/rul");
     assert.equal((await call("operator", "datalake", ["rul"], points)).status, 403);
   });
 });

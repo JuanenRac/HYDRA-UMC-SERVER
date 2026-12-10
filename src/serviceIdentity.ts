@@ -73,6 +73,15 @@ export function identityHeader(role: IdentityRole, env: Env = process.env, now?:
   return token ? { authorization: `Bearer ${token}` } : {};
 }
 
+/** `{ authorization }` with a short token that names the signed-in person, or nothing when no token is made or the account is not an administrator or an operator. */
+export function personHeader(user: { username?: unknown; role?: unknown } | undefined, env: Env = process.env, now: number = Math.floor(Date.now() / 1000)): Record<string, string> {
+  const username = user?.username;
+  const role = user?.role;
+  if (typeof username !== "string" || !username || username === SERVICE_IDENTITY_USERNAME || (role !== "admin" && role !== "operator") || serviceIdentityIdle(env) !== null) return {};
+  const token = jwt.sign({ username, role, exp: now + SERVICE_TOKEN_TTL_SECONDS }, identityKey(env), { algorithm: "HS256", noTimestamp: true });
+  return { authorization: `Bearer ${token}` };
+}
+
 /** The role a request needs: a read is a viewer, anything that changes something is an operator. */
 export function roleForMethod(method: string | undefined): IdentityRole {
   const m = (method ?? "GET").toUpperCase();

@@ -8,6 +8,7 @@
 // is read at the moment of use, exactly as the inline version read the
 // variable.
 import express from "express";
+import { requireAdmin } from "../auth";
 import { calculateJoints } from "../kinematics";
 import { robotCommandsTotal } from "../metrics";
 import { ambiguousRobotBody } from "../robotIds";
@@ -279,7 +280,7 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
 
   // RELEASE OF THE GLOBAL STOP: the retained SAFE_STOP stays on the broker until somebody says it is over. Only an administrator may say it,
   // it moves no robot (a robot is brought back by its own commands) and it is recorded in the audit record.
-  app.post("/api/stop-all/release", authenticate, deps.requireAdmin ?? ((_req: any, _res: any, next: any) => next()), (req: any, res: any) => {
+  app.post("/api/stop-all/release", authenticate, deps.requireAdmin ?? requireAdmin, (req: any, res: any) => {
     const user = req.user;
     // The written stop is removed first: if it can not be removed the server stays stopped (and says so), because a stop that comes back after a restart is worse than a release that must be repeated.
     let cleared = true;
@@ -316,6 +317,12 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
 
     if (typeof command !== "string" || !KNOWN_COMMANDS.has(command)) {
       return res.status(400).json({ error: "unknown command" });
+    }
+
+    // Only an administrator or an operator moves a robot: a signed-in account with any other role is refused. A stop and a disable make things safer and are never held back.
+    const role = (req as any).user ? (req as any).user.role : undefined;
+    if ((req as any).user && command !== "stop" && command !== "disable" && role !== "admin" && role !== "operator") {
+      return res.status(403).json({ error: "Access denied: operator or admin privileges required" });
     }
 
     // A global stop holds every command back (stop and disable still pass) until an administrator releases it, unless safety.latchGlobalStop was turned off.

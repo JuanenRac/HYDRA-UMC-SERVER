@@ -33,6 +33,8 @@ GPL-3.0-or-later - see LICENSE
 
 > **Safety and security status:** this ecosystem is not a certified safety system. There is no hardware E-STOP path, no firmware-enforced limits or interlocks and no verified motion command yet; firmware images are checked with CRC-32 and an Ed25519 signature, and a release build refuses the published development keys (the URTC bootloaders behind the relay no longer take a shared key: the main board verifies an Ed25519 record against a table of public keys, and an expansion board installs an image only when the main board has confirmed that exact image to it); TLS and mutual TLS are optional and off by default; no custom board has been populated or tested yet. Read the [security baseline](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) and the [threat model](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md) before relying on any statement here for the safety of a person.
 
+> **Bench record:** the maintainer has tried this project on his bench with real hardware; the details of the setup are not published. It is not a validation of the custom board of this design, which has not been populated yet, and not a certification.
+
 ---
 
 ## 📋 At a glance
@@ -190,7 +192,7 @@ first run:
 
 | Threat | Defence | Where |
 |---|---|---|
-| Tokens signed with a known key | With `NODE_ENV=production` the server refuses to start with an empty, example or short `JWT_SECRET` and without a bootstrap administrator; in development a built-in value is used and a `[SECURITY]` warning is printed | `src/auth.ts`, `src/secretsPolicy.ts` |
+| Tokens signed with a known key | With `NODE_ENV=production` the server refuses to start with an empty, example or short `JWT_SECRET` and without a bootstrap administrator; in development a random value is made at each start and a `[SECURITY]` warning is printed | `src/auth.ts`, `src/secretsPolicy.ts` |
 | Brute force on the sign-in, or a flood of stops | 5 failed sign-ins per 15 minutes per address (`429`) and 120 refreshes per minute, set by `LOGIN_RATE_LIMIT_MAX` and `REFRESH_RATE_LIMIT_MAX`; the global stop is never rate limited; passwords use scrypt with a random salt, at most 4 at once and 20 queued, so a flood cannot starve the server | `src/auth.ts`, `src/users.ts` |
 | A stolen token, or a token read from the address | Access tokens expire (`JWT_EXPIRES_IN`, 30 days by default, 24 h advised beyond a trusted LAN) and are renewed by a rotating refresh token; the WebSocket takes the token as the `hydra.bearer` subprotocol and refuses `?token=` unless `HYDRA_UMC_WS_QUERY_TOKEN=allow` opts back in, with a warning at every start | `src/refresh_tokens.ts`, `src/ws.ts` |
 | Two clients moving the same robot, or a command that the robot should not get | A robot is reserved for one account and window, writes need `If-Match` (a stale revision gets `412`), the viewer role cannot write, and the size of a jog and the hottest heated-bed target come from the safety limits an administrator sets; the global stop works whatever the reservations say | `src/claimPolicy.ts`, `src/safetyLimits.ts`, `src/routes/commandRoutes.ts` |
@@ -280,8 +282,8 @@ threat model from "trusted LAN only" to "reachable by anyone" (see
   choice (systemd `Environment=`, `pm2`'s own env config, Docker `-e`, ...).
 - `NODE_ENV` - set to `production` for any real deployment. Gates the two
   fallbacks below (open CORS, silent defaults) and turns on loud startup
-  warnings if `JWT_SECRET` or the seeded `admin`/`admin` account are still
-  at their defaults. Unset (or anything else) keeps today's permissive
+  warnings. Unset, the server signs with a random key made at each start and
+  the first account gets a random password, printed once. Unset (or anything else) keeps today's permissive
   development behavior.
 - `CORS_ALLOWED_ORIGINS` - comma-separated list of origins allowed to make
   cross-origin browser requests to this API - the real case this matters
@@ -534,7 +536,7 @@ HYDRA-UMC-SERVER/
 
 * The link to a real CM5 with an STM32H757 board (`spi_bridge`) is real code that was exercised through the API and contract layer only; there was never a physical board to close the last hop.
 * The server listens on all interfaces (`0.0.0.0`); there is no switch for the listening address yet, so a firewall or the access switches above are what limit exposure.
-* In development (`NODE_ENV` not `production`) a built-in signing key, the account `admin`/`admin` and an open CORS policy are used, each with a warning; production refuses them.
+* In development (`NODE_ENV` not `production`) the signing key is made at random at each start, the first account `admin` gets a random password printed once, and an open CORS policy is used, each with a warning.
 * TLS, Bluetooth LE and the MQTT bridge are optional and off by default.
 
 **Next:** every new route follows the same checklist (documented in `docs/REMOTE_API.md`, named in `docs/openapi.json`, typed in the clients of the SDK).

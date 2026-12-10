@@ -130,7 +130,7 @@ import { createPlayback } from "./playback";
 import { guardOptionsFromEnv } from "./trajectoryGuard";
 import { createWsHub, attachWebSocketServer } from "./ws";
 import { createTelemetryProducer } from "./telemetryProducer";
-import { resolveListenAddress } from "./listenPort";
+import { plainHttpProblem, resolveListenAddress } from "./listenPort";
 import rateLimit from "express-rate-limit";
 import { bodyErrorHandler, bodyRateLimitOptions, makeBodyParser } from "./requestBody";
 import { NODE_ENV, JWT_SECRET, authenticate, asyncHandler, requireAdmin, requireOperator, sensitiveRateLimiter, setRateLimitSettingsProvider } from "./auth";
@@ -780,6 +780,9 @@ async function startServer() {
   const TLS_CERT_PATH = startupTls.certPath ?? undefined;
   const TLS_KEY_PATH = startupTls.keyPath ?? undefined;
   const tlsEnabled = startupTls.enabled;
+  const plainHttp = plainHttpProblem(process.env, NODE_ENV, tlsEnabled);
+  if (plainHttp.refuse) throw new Error(plainHttp.refuse);
+  if (plainHttp.warning) console.warn(plainHttp.warning);
   const httpServer: http.Server = tlsEnabled
     ? https.createServer(
         { cert: fs.readFileSync(TLS_CERT_PATH!), key: fs.readFileSync(TLS_KEY_PATH!) },

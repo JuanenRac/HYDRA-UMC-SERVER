@@ -33,6 +33,8 @@ GPL-3.0-or-later - see LICENSE
 
 > **Estado de seguridad física y de ciberseguridad:** este ecosistema no es un sistema de seguridad certificado. Todavía no existe una ruta de E-STOP por hardware, ni límites ni enclavamientos aplicados por el firmware, ni un comando de movimiento verificado; las imágenes de firmware se comprueban con CRC-32 y una firma Ed25519, y una compilación de versión rechaza las claves de desarrollo publicadas (los cargadores de URTC detrás del relé ya no usan una clave compartida: la placa principal verifica un registro Ed25519 contra una tabla de claves públicas, y una placa de expansión instala una imagen solo cuando la placa principal le ha confirmado esa imagen exacta); TLS y TLS mutuo son opcionales y están desactivados por defecto; aún no se ha poblado ni probado ninguna placa propia. Lee la [línea base de seguridad](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) y el [modelo de amenazas](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md) antes de fiarte de cualquier afirmación de aquí para la seguridad de una persona.
 
+> **Registro de banco:** el responsable ha probado este proyecto en su banco con hardware real; los detalles del montaje no se publican. No es una validación de la placa propia de este diseño, que todavía no se ha montado, ni una certificación.
+
 ---
 
 ## 📋 De un vistazo
@@ -202,7 +204,7 @@ en el primer arranque:
 
 | Amenaza | Defensa | Dónde |
 |---|---|---|
-| Tokens firmados con una clave conocida | Con `NODE_ENV=production` el servidor se niega a arrancar con un `JWT_SECRET` vacío, de ejemplo o corto y sin administrador inicial; en desarrollo se usa un valor integrado y se imprime un aviso `[SECURITY]` | `src/auth.ts`, `src/secretsPolicy.ts` |
+| Tokens firmados con una clave conocida | Con `NODE_ENV=production` el servidor se niega a arrancar con un `JWT_SECRET` vacío, de ejemplo o corto y sin administrador inicial; en desarrollo se genera un valor al azar en cada arranque y se imprime un aviso `[SECURITY]` | `src/auth.ts`, `src/secretsPolicy.ts` |
 | Fuerza bruta en el inicio de sesión, o una avalancha de paradas | 5 inicios fallidos cada 15 minutos por dirección (`429`) y 120 refrescos por minuto, ajustables con `LOGIN_RATE_LIMIT_MAX` y `REFRESH_RATE_LIMIT_MAX`; la parada global nunca se limita; las contraseñas usan scrypt con sal aleatoria, como mucho 4 a la vez y 20 en cola, así que una avalancha no puede ahogar el servidor | `src/auth.ts`, `src/users.ts` |
 | Un token robado, o un token leído de la dirección | Los tokens de acceso caducan (`JWT_EXPIRES_IN`, 30 días por defecto, 24 h aconsejado fuera de una LAN de confianza) y se renuevan con un token de refresco rotatorio; el WebSocket recibe el token como subprotocolo `hydra.bearer` y rechaza `?token=` salvo que `HYDRA_UMC_WS_QUERY_TOKEN=allow` lo permita, con un aviso en cada arranque | `src/refresh_tokens.ts`, `src/ws.ts` |
 | Dos clientes moviendo el mismo robot, o una orden que el robot no debería recibir | Un robot se reserva para una cuenta y ventana, las escrituras exigen `If-Match` (una revisión caducada recibe `412`), el rol de espectador no puede escribir, y el tamaño de un movimiento y la temperatura máxima de la cama caliente vienen de los límites de seguridad que fija un administrador; la parada global funciona digan lo que digan las reservas | `src/claimPolicy.ts`, `src/safetyLimits.ts`, `src/routes/commandRoutes.ts` |
@@ -299,9 +301,10 @@ de "solo LAN de confianza" a "alcanzable por cualquiera" (ver
   systemd, la configuración de entorno de `pm2`, `-e` de Docker...).
 - `NODE_ENV` - define `production` para cualquier despliegue real.
   Controla las dos rutas de respaldo de abajo (CORS abierto, valores por
-  defecto silenciosos) y activa avisos de arranque bien visibles si
-  `JWT_SECRET` o la cuenta seedeada `admin`/`admin` siguen en su valor por
-  defecto. Sin definir (o con cualquier otro valor) mantiene el
+  defecto silenciosos) y activa avisos de arranque bien visibles. Sin
+  `JWT_SECRET` el servidor firma con una clave al azar creada en cada
+  arranque y la primera cuenta recibe una contraseña aleatoria que se
+  muestra una sola vez. Sin definir (o con cualquier otro valor) mantiene el
   comportamiento permisivo de desarrollo actual.
 - `CORS_ALLOWED_ORIGINS` - lista separada por comas de orígenes
   autorizados a hacer peticiones de navegador de origen cruzado a esta
@@ -565,7 +568,7 @@ HYDRA-UMC-SERVER/
 
 * El enlace con una CM5 real con una placa STM32H757 (`spi_bridge`) es código real que solo se ha ejercitado por la capa de API y de contratos; nunca hubo una placa física para cerrar el último salto.
 * El servidor escucha en todas las interfaces (`0.0.0.0`); todavía no hay interruptor para la dirección de escucha, así que un cortafuegos o los interruptores de acceso de arriba son lo que limita la exposición.
-* En desarrollo (`NODE_ENV` distinto de `production`) se usan una clave de firma integrada, la cuenta `admin`/`admin` y una política CORS abierta, cada una con aviso; producción las rechaza.
+* En desarrollo (`NODE_ENV` distinto de `production`) la clave de firma se genera al azar en cada arranque, la primera cuenta `admin` recibe una contraseña aleatoria que se muestra una sola vez y la política CORS es abierta, cada cosa con un aviso.
 * TLS, Bluetooth LE y el puente MQTT son opcionales y están apagados por defecto.
 
 **Siguiente:** cada ruta nueva sigue la misma lista de comprobación (documentada en `docs/REMOTE_API.md`, nombrada en `docs/openapi.json`, tipada en los clientes del SDK).

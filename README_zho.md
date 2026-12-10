@@ -33,6 +33,8 @@ GPL-3.0-or-later - see LICENSE
 
 > **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁,也没有经过验证的运动指令;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
 
+> **测试台记录：** 维护者已在自己的测试台上用真实硬件试用过本项目；搭建细节未公开。这既不是对本设计自制电路板（尚未焊装）的验证，也不是认证。
+
 ---
 
 ## 📋 速览
@@ -141,7 +143,7 @@ HYDRA-UMC SERVER 是驱动 HYDRA-UMC 多机器人微工厂单元的独立后端�
 
 | 威胁 | 防御 | 位置 |
 |---|---|---|
-| 用已知密钥签名的令牌 | `NODE_ENV=production` 时，如果 `JWT_SECRET` 为空、是示例值或过短，或没有初始管理员，服务器拒绝启动；开发时使用内置值并打印 `[SECURITY]` 警告 | `src/auth.ts`, `src/secretsPolicy.ts` |
+| 用已知密钥签名的令牌 | `NODE_ENV=production` 时，如果 `JWT_SECRET` 为空、是示例值或过短，或没有初始管理员，服务器拒绝启动；开发时每次启动生成随机值并打印 `[SECURITY]` 警告 | `src/auth.ts`, `src/secretsPolicy.ts` |
 | 对登录的暴力破解，或大量停止请求 | 每个地址每 15 分钟最多 5 次登录失败（`429`），每分钟 120 次刷新，可用 `LOGIN_RATE_LIMIT_MAX` 和 `REFRESH_RATE_LIMIT_MAX` 调整；全局停止从不受限；密码使用带随机盐的 scrypt，同时最多 4 个、排队最多 20 个，洪水请求无法拖垮服务器 | `src/auth.ts`, `src/users.ts` |
 | 被盗的令牌，或从地址中读取的令牌 | 访问令牌会过期（`JWT_EXPIRES_IN`，默认 30 天，在可信局域网之外建议 24 小时），并由轮换的刷新令牌续期；WebSocket 以 `hydra.bearer` 子协议接收令牌，除非 `HYDRA_UMC_WS_QUERY_TOKEN=allow` 重新允许，否则拒绝 `?token=`，每次启动都会警告 | `src/refresh_tokens.ts`, `src/ws.ts` |
 | 两个客户端移动同一个机器人，或机器人不该收到的命令 | 机器人被预约给一个账户和窗口，写入需要 `If-Match`（过期的修订号得到 `412`），观察者角色不能写入，点动幅度和热床最高目标温度来自管理员设置的安全限制；无论预约如何，全局停止都有效 | `src/claimPolicy.ts`, `src/safetyLimits.ts`, `src/routes/commandRoutes.ts` |
@@ -194,7 +196,7 @@ CORS 通过一个可配置的白名单（`CORS_ALLOWED_ORIGINS`，见下文“�
 均为可选项——本服务器在零配置的情况下即可运行，对下列每个变量都使用内置的、便于开发的默认值。在将本服务器暴露到完全受信任的局域网之外之前（例如通过路由器的 NAT/端口转发暴露到公网，这会将威胁模型从“仅限受信局域网”变为“任何人皆可访问”），请设置真实的值（参见 `.env.example`）：
 
 - `JWT_SECRET`——为每一个登录令牌签名。若未设置，将使用 `src/server.ts` 中内置的固定开发值（适用于本地开发，不适用于可从受信网络之外访问的部署）。可在你的 shell 中导出，或通过你所选的进程管理器/容器进行配置（systemd 的 `Environment=`、`pm2` 自身的环境配置、Docker 的 `-e` 等）。
-- `NODE_ENV`——对任何真实部署都应设置为 `production`。此设置会控制下面两个回退行为（开放的 CORS、静默使用默认值），并在 `JWT_SECRET` 或预置的 `admin`/`admin` 账户仍处于默认值时开启醒目的启动警告。未设置（或设置为其他值）则保持当前宽松的开发行为。
+- `NODE_ENV`——对任何真实部署都应设置为 `production`。此设置会控制下面两个回退行为（开放的 CORS、静默使用默认值），并开启醒目的启动警告。没有 `JWT_SECRET` 时，服务器每次启动用随机密钥签名，首个账户获得只显示一次的随机密码。未设置（或设置为其他值）则保持当前宽松的开发行为。
 - `CORS_ALLOWED_ORIGINS`——允许向本 API 发起跨源浏览器请求的来源列表，以逗号分隔——真正相关的场景是 HYDRA-UMC STUDIO 从与本服务器不同的主机/端口提供服务（例如 `https://studio.example.com`，开发环境下则是 `http://192.168.1.20:5173`）。示例：
   `CORS_ALLOWED_ORIGINS=https://studio.example.com,http://192.168.1.20:5173`。
   若未设置：`NODE_ENV != production` 时允许任意来源（本地开发无需任何设置，与本项目历史行为一致）；`NODE_ENV = production` 时则**拒绝**所有跨源浏览器请求，直至设置此项，并附有醒目的启动警告。非浏览器客户端（curl、HYDRA-UMC SUITE、移动控制应用）无论哪种情况均不受影响——CORS 仅是浏览器机制。
@@ -406,7 +408,7 @@ HYDRA-UMC-SERVER/
 
 * 与带 STM32H757 板的真实 CM5 的连接（`spi_bridge`）是真实的代码，但只通过 API 和契约层验证过；从来没有实体板卡来完成最后一跳。
 * 服务器监听所有接口（`0.0.0.0`）；目前还没有监听地址开关，因此限制暴露面的是防火墙或上面的访问开关。
-* 开发环境（`NODE_ENV` 不是 `production`）使用内置签名密钥、`admin`/`admin` 账户和开放的 CORS 策略，各自带警告；生产环境拒绝它们。
+* 开发环境（`NODE_ENV` 不是 `production`）每次启动随机生成签名密钥，首个账户 `admin` 使用只显示一次的随机密码，CORS 策略开放，各自带警告。
 * TLS、蓝牙 LE 和 MQTT 桥是可选的，默认关闭。
 
 **下一步：** 每条新路由都遵循同一份清单（在 `docs/REMOTE_API.md` 中记录，在 `docs/openapi.json` 中命名，在 SDK 的客户端中定义类型）。

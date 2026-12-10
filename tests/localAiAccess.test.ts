@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aiAccessAdminOnly, EXACT_SERVICE_REQUESTS, isForwardable, READ_ONLY_SERVICE_PATHS, registerLocalAiRoutes } from "../src/routes/localAiRoutes.ts";
+import { aiAccessAdminOnly, EXACT_SERVICE_REQUESTS, isConfirmationStep, isForwardable, READ_ONLY_SERVICE_PATHS, registerLocalAiRoutes } from "../src/routes/localAiRoutes.ts";
+import { personHeader } from "../src/serviceIdentity.ts";
+import { plainHttpProblem } from "../src/listenPort.ts";
 
 function chainFor(deps: { adminOnly?: boolean }) {
   let chain: any[] = [];
@@ -80,5 +82,30 @@ test("the data lake window statistics can be probed for, and nothing of the down
 
 test("the other services are forwarded as they always were", () => {
   assert.equal(isForwardable("anomaly-detector", "POST", "/detect"), true);
-  assert.equal(isForwardable("vla-engine", "DELETE", "/anything"), true);
+});
+
+test("the cognitive node and the VLA engine are reached only for the requests of the list", () => {
+  assert.equal(isForwardable("cognitive-node", "GET", "/family-status"), true);
+  assert.equal(isForwardable("vla-engine", "POST", "/tokens/encode"), true);
+  assert.equal(isForwardable("vla-engine", "POST", "/confirmations/abc-1/confirm"), true);
+  for (const [service, method, path] of [["cognitive-node", "POST", "/autonomy/evaluate"], ["cognitive-node", "POST", "/npu/acquire"], ["vla-engine", "DELETE", "/anything"], ["vla-engine", "POST", "/confirmations/abc/confirm/../x"], ["vla-engine", "POST", "/confirmations/a/b/confirm"]]) {
+    assert.equal(isForwardable(service, method, path), false, `${method} ${path}`);
+  }
+});
+
+test("a step of a confirmation is signed with the name of the person, never with the name of the server", () => {
+  const env = { HYDRA_UMC_SERVICE_IDENTITY: "1", JWT_SECRET: "k7Qm2vX9pL4sW8nR3tY6uB1cE5hJ0dFgAzOiNqMe" };
+  const header = personHeader({ username: "ana", role: "operator" }, env).authorization;
+  assert.equal(JSON.parse(Buffer.from(header.split(".")[1], "base64url").toString("utf8")).username, "ana");
+  assert.deepEqual(personHeader({ username: "ana", role: "viewer" }, env), {});
+  assert.deepEqual(personHeader({ username: "hydra-umc-server", role: "operator" }, env), {});
+  assert.deepEqual(personHeader(undefined, env), {});
+  assert.equal(isConfirmationStep("vla-engine", "POST", "/confirmations/pending"), false);
+});
+
+test("plain HTTP to the network warns in production and can be refused", () => {
+  assert.match(plainHttpProblem({}, "production", false).warning ?? "", /TLS is off/);
+  assert.deepEqual(plainHttpProblem({}, "production", true), {});
+  assert.deepEqual(plainHttpProblem({}, "development", false), {});
+  assert.match(plainHttpProblem({ HYDRA_UMC_REQUIRE_TLS: "1" }, "production", false).refuse ?? "", /TLS is off/);
 });
