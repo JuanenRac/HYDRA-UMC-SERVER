@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
+
 - **An administrator can update the device from a signed file, without GitHub:** `POST /api/admin/update-bundle/upload` stores the file within a size limit and with room left on the disk, the root helper of the device checks its signature and hashes and answers each version and what changes, and `POST /api/admin/update-bundle/install` installs it only then, with the proof of a recent sign-in and, for an older version, the password once more. Every upload and installation is in the audit record. Off by default (`bundleUpload.enabled` in the server configuration, together with `maintenance.enabled`). The update from GitHub stays as it was. Tested with a stand-in of the helper; not run on a CM5.
 
 - **The README carries the bench record the project manifest declares**, and no longer names a development password or signing key.
