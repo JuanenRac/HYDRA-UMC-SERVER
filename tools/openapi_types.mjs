@@ -81,6 +81,9 @@ export const RESPONSES = {
   "POST /api/admin/fleet-update/plan": ref("FleetUpdateStatus"),
   "POST /api/admin/fleet-update/apply": ref("FleetUpdateStatus"),
   "POST /api/admin/fleet-update/resume": ref("FleetUpdateStatus"),
+  "GET /api/admin/update-bundle": ref("UpdateBundleStatus"),
+  "POST /api/admin/update-bundle/upload": ref("UpdateBundleStatus"),
+  "POST /api/admin/update-bundle/install": ref("UpdateBundleStatus"),
   "GET /api/admin/maintenance/status": ref("MaintenanceOutcome"),
   "GET /api/tool-arms": ref("ToolArmsReport"),
   "POST /api/tool-arms/reset": ref("ToolArmResetResult"),
@@ -194,6 +197,7 @@ export const REQUESTS = {
   "POST /api/admin/maintenance/rollback": { required: ["component", "confirm"], fields: { component: str, confirm: bool } },
   "POST /api/admin/self-update/apply": { required: ["component", "confirm"], fields: { component: { type: "string", enum: ["server", "studio", "os-agent"] }, confirm: { type: "boolean", enum: [true] } } },
   "POST /api/admin/self-update/rollback": { required: ["component", "confirm"], fields: { component: { type: "string", enum: ["server", "studio", "os-agent"] }, confirm: { type: "boolean", enum: [true] } } },
+  "POST /api/admin/update-bundle/install": { required: ["confirm", "planId"], fields: { confirm: { type: "boolean", enum: [true] }, planId: { type: "string", pattern: "^[0-9a-f]{32}$" }, code: { type: "string", pattern: "^[0-9]{6}$" }, password: str } },
   "POST /api/admin/fleet-update/apply": { required: ["confirm"], fields: { services: { type: "array", items: str, maxItems: 60 }, confirm: { type: "boolean", enum: [true] }, planId: { type: "string", pattern: "^[0-9a-f]{32}$" }, code: { type: "string", pattern: "^[0-9]{6}$" } } },
   "POST /api/admin/fleet-update/resume": { required: ["service", "confirm"], fields: { service: str, confirm: { type: "boolean", enum: [true] }, rollback: bool, planId: { type: "string", pattern: "^[0-9a-f]{32}$" }, code: { type: "string", pattern: "^[0-9]{6}$" } } },
   "POST /api/admin/maintenance/prune": { required: ["component", "confirm"], fields: { component: str, keep: num, confirm: bool } },
@@ -257,6 +261,10 @@ export const EXTRA_STATUSES = {
   // 404 while updateCheck.enabled is off (the look) or maintenance.enabled is off (apply and rollback); 409 for a second job or no earlier release.
   // 404 while updateCheck.enabled is off (the look) or maintenance.enabled is off (apply and resume); 409 for a run or a look already going on, no plan, an old plan or nothing to take up; 502 when the tool fails.
   "GET /api/admin/fleet-update": [404],
+  // 404 while bundleUpload.enabled or maintenance.enabled is off; 413, 415, 422 (the helper refused the file) and 507 are of the upload; 403 of the install is also the password asked for an older version.
+  "GET /api/admin/update-bundle": [404],
+  "POST /api/admin/update-bundle/upload": [400, 404, 409, 413, 415, 422, 502, 507],
+  "POST /api/admin/update-bundle/install": [400, 403, 404, 409, 502],
   "POST /api/admin/fleet-update/plan": [404, 409, 502],
   "POST /api/admin/fleet-update/apply": [400, 404, 409, 502],
   "POST /api/admin/fleet-update/resume": [400, 404, 409, 502],

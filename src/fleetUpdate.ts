@@ -34,6 +34,8 @@ export const FLEET_HELPER_PLAN_TIMEOUT_MS = 5 * 60_000;
 export const FLEET_HELPER_POLL_MS = 500;
 export const FLEET_REQUEST_SCHEMA = 1;
 const NAME = /^[a-z][a-z0-9-]{0,40}$/;
+/** The name under which an uploaded bundle is left for the helper, beside the progress file (tools/bundle_helper.py of HYDRA-UMC-OS). */
+export const FLEET_UPLOAD_NAME = "upload.hydrabundle";
 const OUTPUT_LIMIT = 64 * 1024;
 
 export class FleetUpdateError extends Error {
@@ -85,6 +87,9 @@ export interface FleetRow {
   step: string; substep: string; substeps: number; detail: string; error: string; order: number; elapsedS: number; freeMb: number | null; needMb: number | null; unitRestored: boolean | null;
   /** Root helper only: the version kept to go back to. */
   previous?: string;
+  /** Uploaded bundle only: whether this program goes to an older version, and the lines of its CHANGELOG. */
+  downgrade?: boolean;
+  changes?: string[];
   log: Array<{ at: string; text: string }>;
 }
 
@@ -93,6 +98,9 @@ export interface FleetReport {
   disk: { rootFreeMb: number | null; workspaceFreeMb: number | null }; services: FleetRow[];
   /** Root helper of the device (signed packages, nothing compiled) only: its name, the identifier of this look and whether applying needs a one-time code. */
   helper?: "root"; planId?: string; totpRequired?: boolean;
+  /** Present when the report is about an uploaded bundle and not about the releases of GitHub. */
+  source?: "bundle";
+  bundle?: { name: string; downgrade: boolean; rolledBack: boolean | null; detail: string };
 }
 
 /** What the second step brings to the root helper; the other ways to the tool ignore it. */
@@ -122,10 +130,13 @@ export function parseFleetReport(raw: unknown): FleetReport | null {
       freeMb: whole(r.freeMb), needMb: whole(r.needMb), unitRestored: typeof r.unitRestored === "boolean" ? r.unitRestored : null,
       log: Array.isArray(r.log) ? r.log.slice(-30).map((l) => ({ at: text((l as Record<string, unknown>)?.at, 30), text: text((l as Record<string, unknown>)?.text, 300) })) : [],
       ...(typeof r.previous === "string" ? { previous: r.previous.slice(0, 40) } : {}),
+      ...(body.source === "bundle" ? { downgrade: r.downgrade === true, changes: Array.isArray(r.changes) ? r.changes.slice(0, 40).map((c) => text(c, 300)) : [] } : {}),
     });
   }
   const disk = (typeof body.disk === "object" && body.disk !== null ? body.disk : {}) as Record<string, unknown>;
+  const bundle = (typeof body.bundle === "object" && body.bundle !== null ? body.bundle : {}) as Record<string, unknown>;
   return {
+    ...(body.source === "bundle" ? { source: "bundle" as const, bundle: { name: text(bundle.name, 61), downgrade: bundle.downgrade === true, rolledBack: typeof bundle.rolledBack === "boolean" ? bundle.rolledBack : null, detail: text(bundle.detail, 200) } } : {}),
     schema: FLEET_SCHEMA, id: text(body.id, 40), mode: body.mode === "run" ? "run" : "plan", state: body.state as FleetState, startedAt: text(body.startedAt, 30), updatedAt: text(body.updatedAt, 30),
     error: text(body.error, 60), stoppedAt: text(body.stoppedAt, 60), requireSignedTags: body.requireSignedTags === true,
     disk: { rootFreeMb: whole(disk.rootFreeMb), workspaceFreeMb: whole(disk.workspaceFreeMb) }, services: rows,
@@ -229,7 +240,7 @@ export class FleetUpdate {
   }
 
   /** Helper way: writes the request in one step (a file that is complete or not there) for the helper unit to find. The helper takes the file away as soon as it starts. */
-  private writeRequest(settings: FleetSettings, id: string, command: "plan" | "run" | "resume" | "rollback", names: string[], confirmation: { planId?: string; code?: string } = {}): void {
+  private writeRequest(settings: FleetSettings, id: string, command: "plan" | "run" | "resume" | "rollback" | "bundle-plan" | "bundle-install", names: string[], confirmation: { planId?: string; code?: string; downgrade?: boolean } = {}): void {
     fs.mkdirSync(path.dirname(settings.requestFile), { recursive: true, mode: 0o770 });
     fs.rmSync(settings.answerFile, { force: true });
     const body = JSON.stringify({ v: FLEET_REQUEST_SCHEMA, id, command, names, ...confirmation });
@@ -250,6 +261,60 @@ export class FleetUpdate {
     } catch { return null; }
   }
 
+  /** Helper way: waits for the answer of the helper to the look it was asked. Returns its exit status. */
+  private async waitForAnswer(settings: FleetSettings, id: string): Promise<number> {
+    const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+    let exit: number | null = null;
+    for (let polls = 0; exit === null && polls < FLEET_HELPER_PLAN_TIMEOUT_MS / FLEET_HELPER_POLL_MS; polls++) {
+      exit = this.answer(settings, id);
+      if (exit === null) await sleep(FLEET_HELPER_POLL_MS);
+    }
+    if (exit === null) {
+      fs.rmSync(settings.requestFile, { force: true });
+      throw new FleetUpdateError(502, "The helper of the device did not answer");
+    }
+    return exit;
+  }
+
+  /**
+   * Asks the helper to look at the bundle left as {@link FLEET_UPLOAD_NAME}: it checks the signature and every hash and says what would change. Nothing is installed.
+   * A bundle the helper refused comes back as a report with no program and the reason in `error`.
+   */
+  async bundlePlan(): Promise<FleetReport> {
+    if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
+    const settings = this.deps.settings();
+    if (!settings.helper) throw new FleetUpdateError(409, "An uploaded package needs the root helper of the device");
+    this.planning = true;
+    try {
+      const id = this.newId();
+      this.writeRequest(settings, id, "bundle-plan", []);
+      const exit = await this.waitForAnswer(settings, id);
+      const looked = this.read();
+      // 0: the bundle holds; 3: the helper refused it and says why in the report
+      if ((exit !== 0 && exit !== 3) || looked?.source !== "bundle") throw new FleetUpdateError(502, "The helper of the device could not look at the package");
+      return looked;
+    } finally {
+      this.planning = false;
+    }
+  }
+
+  /** Installs the bundle that was looked at. `downgrade` says the person confirmed going back to an older version. */
+  async bundleInstall(confirmation: FleetConfirmation, downgrade: boolean): Promise<FleetReport> {
+    const report = this.read();
+    if (!report || report.source !== "bundle" || report.mode !== "plan" || !report.planId) throw new FleetUpdateError(409, "Upload a package first: there is nothing to install");
+    if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
+    if (!this.deps.settings().helper) throw new FleetUpdateError(409, "An uploaded package needs the root helper of the device");
+    this.spaced();
+    if ((this.now() - Date.parse(report.updatedAt)) / 1000 > FLEET_PLAN_MAX_AGE_SECONDS) throw new FleetUpdateError(409, "The look at the package is old: upload it again");
+    if (!report.services.some((row) => row.action === "update")) throw new FleetUpdateError(409, "There is nothing to update");
+    return this.launch(["bundle-install"], { ...this.confirmed(report, confirmation), ...(downgrade ? { downgrade: true } : {}) });
+  }
+
+  /** The identifier of an uploaded bundle never starts the update from GitHub. */
+  private fromReleases(report: FleetReport): void {
+    if (report.source === "bundle" && report.mode === "plan") throw new FleetUpdateError(409, "The look on screen is of an uploaded package: look again first");
+  }
+
   /** Looks at the device and at the newest releases; nothing is changed. */
   async plan(): Promise<FleetReport> {
     if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
@@ -260,16 +325,7 @@ export class FleetUpdate {
       if (settings.helper) {
         const id = this.newId();
         this.writeRequest(settings, id, "plan", []);
-        const sleep = this.deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-        let exit: number | null = null;
-        for (let polls = 0; exit === null && polls < FLEET_HELPER_PLAN_TIMEOUT_MS / FLEET_HELPER_POLL_MS; polls++) {
-          exit = this.answer(settings, id);
-          if (exit === null) await sleep(FLEET_HELPER_POLL_MS);
-        }
-        if (exit === null) {
-          fs.rmSync(settings.requestFile, { force: true });
-          throw new FleetUpdateError(502, "The helper of the device did not answer");
-        }
+        const exit = await this.waitForAnswer(settings, id);
         if (exit !== 0) throw new FleetUpdateError(502, "The look failed");
         const looked = this.read();
         if (!looked) throw new FleetUpdateError(502, "The tool did not leave a plan");
@@ -290,6 +346,7 @@ export class FleetUpdate {
     const report = this.read();
     if (!report) throw new FleetUpdateError(409, "Look first: there is no plan");
     if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
+    this.fromReleases(report);
     this.spaced();
     if (report.state === "planned" && (this.now() - Date.parse(report.updatedAt)) / 1000 > FLEET_PLAN_MAX_AGE_SECONDS) throw new FleetUpdateError(409, "The plan is old: look again first");
     const wanted = this.validNames(names, report, (row) => row.action === "update");
@@ -302,6 +359,7 @@ export class FleetUpdate {
     const report = this.read();
     if (!report) throw new FleetUpdateError(409, "Look first: there is no plan");
     if (this.busy) throw new FleetUpdateError(409, "Another look or update is going on");
+    this.fromReleases(report);
     this.spaced();
     const wanted = this.validNames([name], report, (row) => row.state === "interrupted" || row.state === "failed" || row.state === "rolled_back" || row.state === "blocked");
     if (wanted.length !== 1) throw new FleetUpdateError(409, "That program has nothing to take up");
@@ -351,13 +409,13 @@ export class FleetUpdate {
   }
 
   /** Starts the tool; a start that fails does not use up the wait. */
-  private async launch(args: string[], confirmation: { planId?: string; code?: string } = {}): Promise<FleetReport> {
+  private async launch(args: string[], confirmation: { planId?: string; code?: string; downgrade?: boolean } = {}): Promise<FleetReport> {
     const before = this.lastApplyAt;
     this.lastApplyAt = this.now();
     try { return await this.startTool(args, confirmation); } catch (error) { this.lastApplyAt = before; throw error; }
   }
 
-  private async startTool(args: string[], confirmation: { planId?: string; code?: string } = {}): Promise<FleetReport> {
+  private async startTool(args: string[], confirmation: { planId?: string; code?: string; downgrade?: boolean } = {}): Promise<FleetReport> {
     const settings = this.deps.settings();
     const id = this.newId();
     const folder = path.dirname(settings.stateFile);
@@ -367,7 +425,8 @@ export class FleetUpdate {
       fs.writeFileSync(this.heartbeatFile(), String(this.now() / 1000), { mode: 0o660 });
       this.launchedAt = this.now();
       this.lastLaunch = { at: this.launchedAt, outFile: settings.answerFile, seen: this.trace() };
-      this.writeRequest(settings, id, args[0] as "run" | "resume" | "rollback", args[args.indexOf("--only") + 1].split(","), confirmation);
+      const names = args.includes("--only") ? args[args.indexOf("--only") + 1].split(",") : [];
+      this.writeRequest(settings, id, args[0] as "run" | "resume" | "rollback" | "bundle-install", names, confirmation);
       const asked = this.read();
       if (!asked) throw new FleetUpdateError(502, "The tool did not leave a file");
       return { ...asked, state: "running" };

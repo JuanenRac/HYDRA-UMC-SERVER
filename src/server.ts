@@ -81,6 +81,8 @@ import { registerSelfUpdateRoutes } from "./routes/selfUpdateRoutes";
 import { SelfUpdate, installedReader, selfUpdateSettings, type SelfUpdateFile } from "./selfUpdate";
 import { registerFleetUpdateRoutes } from "./routes/fleetUpdateRoutes";
 import { FleetUpdate, fleetSettings, type FleetFile } from "./fleetUpdate";
+import { registerUpdateBundleRoutes } from "./routes/updateBundleRoutes";
+import { bundleUploadSettings, type BundleUploadFile } from "./updateBundle";
 import { writeDetectionHefSettings } from "./detectionHefSettings";
 import type { MaintenanceFile } from "./securityConfig";
 import { advertisedAddresses } from "./advertisedAddresses";
@@ -740,9 +742,19 @@ async function startServer() {
   });
 
   // Every program installed on the device, updated from Studio one after the other by tools/fleet_update.py of HYDRA-UMC-OS (the look is updateCheck.enabled, applying is maintenance.enabled; both off by default: 404).
-  registerFleetUpdateRoutes(app, {
-    authenticate, requireAdmin, audit, guard: applyGuard, lookEnabled: () => security.updateCheckEnabled(), applyEnabled: () => security.maintenanceEnabled(),
-    fleet: new FleetUpdate({ settings: () => fleetSettings((loadServerConfig() as { fleetUpdate?: FleetFile }).fleetUpdate, dataPath), runnerPrefix: () => selfUpdateSettings((loadServerConfig() as { selfUpdate?: SelfUpdateFile }).selfUpdate).runnerPrefix, dataPath }),
+  const fleetNow = () => fleetSettings((loadServerConfig() as { fleetUpdate?: FleetFile }).fleetUpdate, dataPath);
+  const fleet = new FleetUpdate({ settings: fleetNow, runnerPrefix: () => selfUpdateSettings((loadServerConfig() as { selfUpdate?: SelfUpdateFile }).selfUpdate).runnerPrefix, dataPath });
+  registerFleetUpdateRoutes(app, { authenticate, requireAdmin, audit, guard: applyGuard, lookEnabled: () => security.updateCheckEnabled(), applyEnabled: () => security.maintenanceEnabled(), fleet });
+
+  // The same device updated from one signed file uploaded in Studio, with no GitHub (bundleUpload.enabled and maintenance.enabled; both off by default: 404). The root helper checks the file and installs it.
+  registerUpdateBundleRoutes(app, {
+    authenticate, requireAdmin, audit, guard: applyGuard, fleet, applyEnabled: () => security.maintenanceEnabled(),
+    settings: () => bundleUploadSettings((loadServerConfig() as { bundleUpload?: BundleUploadFile }).bundleUpload),
+    folder: () => path.dirname(fleetNow().stateFile),
+    checkPassword: async (user, password) => {
+      const account = findUser(String(user?.username ?? ""));
+      return account !== undefined && effectiveId(account) === effectiveId(user) && (await verifyPassword(password, account.passwordHash));
+    },
   });
 
   registerPowerRoutes(app, { audit });

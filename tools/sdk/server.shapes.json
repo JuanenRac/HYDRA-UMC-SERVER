@@ -2526,6 +2526,17 @@
         "previous": {
           "type": "string",
           "description": "Root helper only: the version kept to go back to."
+        },
+        "downgrade": {
+          "type": "boolean",
+          "description": "Uploaded bundle only: this program goes to an older version."
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Uploaded bundle only: the lines of the CHANGELOG of the program."
         }
       }
     },
@@ -2627,6 +2638,40 @@
         },
         "totpRequired": {
           "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "bundle"
+          ],
+          "description": "Present when the report is about an uploaded bundle and not about the releases of GitHub."
+        },
+        "bundle": {
+          "type": "object",
+          "required": [
+            "name",
+            "downgrade",
+            "rolledBack",
+            "detail"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "downgrade": {
+              "type": "boolean"
+            },
+            "rolledBack": {
+              "type": [
+                "boolean",
+                "null"
+              ],
+              "description": "After a failed installation: whether every program came back to what was there."
+            },
+            "detail": {
+              "type": "string"
+            }
+          }
         }
       }
     },
@@ -3212,6 +3257,33 @@
               }
             }
           }
+        }
+      }
+    },
+    "UpdateBundleStatus": {
+      "type": "object",
+      "required": [
+        "maxBytes",
+        "busy",
+        "report"
+      ],
+      "description": "The size an uploaded bundle may have, whether a look or a run is going on, and the report of the last uploaded bundle (null when there is none).",
+      "properties": {
+        "maxBytes": {
+          "type": "integer"
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "report": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/FleetUpdateReport"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }
