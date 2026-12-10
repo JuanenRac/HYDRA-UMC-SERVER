@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.3.7] - Update from a signed file and hardening of the relays
 
 - **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
 
