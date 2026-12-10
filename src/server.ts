@@ -504,7 +504,7 @@ async function startServer() {
     // The global stop is written to data/ before the answer and read back at start-up; only the release removes it.
     persistGlobalStop: (by) => persistGlobalStop(dataPath, by),
     clearGlobalStop: () => clearGlobalStop(dataPath),
-    // With safety.latchGlobalStop on, the commands of a person (and of MQTT/BLE, which enter the same route) are refused while the global stop is on.
+    // While the global stop is on the commands of a person (and of MQTT/BLE, which enter the same route) are refused, unless safety.latchGlobalStop was turned off.
     motionLatched: () => security.globalStopLatched() && stopState.snapshot().software === "stopped",
     requireAdmin,
   });

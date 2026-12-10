@@ -217,7 +217,7 @@ CORS 通过一个可配置的白名单（`CORS_ALLOWED_ORIGINS`，见下文“�
 - `HYDRA_UMC_LOG_MAX_BYTES` 和 `HYDRA_UMC_LOG_KEEP` - 服务器日志轮转的大小（默认 10 MB）以及保留的已轮转文件数量（默认 1）。
 - `HYDRA_UMC_SETTINGS_STORE`、`HYDRA_UMC_SETTINGS_BACKUPS` 和 `HYDRA_UMC_SETTINGS_BACKUP_INTERVAL_S` - 默认情况下，设置（`settings.json` 和点位文件）作为带日志的“要么全部成功、要么全部不生效”的整体写入：被中断的写入会在下次启动时完成或丢弃，`settings.json` 的副本保存在 `data/backups/`（10 份，最多每 600 秒一份），损坏的 `settings.json` 会从最新的完好副本恢复。`HYDRA_UMC_SETTINGS_STORE=plain` 恢复为逐个文件写入；`HYDRA_UMC_SETTINGS_BACKUPS=0` 关闭副本。
 - AI 中继的访问权限、主机信息是否要求登录以及 TLS（证书和密钥路径，并显示证书的 SHA-256 指纹），管理员也可以在控制应用的“服务器管理”界面中修改。环境变量中设置的值优先并显示为锁定；关闭登录要求前会请求确认；TLS 在下次启动时生效。
-- `HYDRA_UMC_SAFETY_LATCH_STOP` (`safety.latchGlobalStop`)——默认关闭。全局停止期间，除 `stop` 和 `disable` 外的所有机器人命令都会被 `423` 拒绝。全局停止本身从不受限：它在响应之前写入 `data/global-stop.json`，重启后服务器仍处于停止状态，直到管理员调用 `POST /api/stop-all/release`。
+- `HYDRA_UMC_SAFETY_LATCH_STOP` (`safety.latchGlobalStop`)——默认开启(`0` 关闭)。全局停止期间，除 `stop` 和 `disable` 外的所有机器人命令都会被 `423` 拒绝。全局停止本身从不受限：它在响应之前写入 `data/global-stop.json`，重启后服务器仍处于停止状态，直到管理员调用 `POST /api/stop-all/release`。
 - 未指定 `role` 创建的账户为 `viewer`（只读）；只有明确要求 `"admin"` 时才会创建管理员。
 - 在生产环境中,服务器还会拒绝使用部署模板中的示例 `JWT_SECRET`/引导密码、少于 32 个字符的 `JWT_SECRET` 或少于 12 个字符的引导密码启动。
 

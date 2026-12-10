@@ -44,7 +44,7 @@ export interface CommandRouteDeps {
   persistGlobalStop?: (by: string) => boolean;
   /** Removes the written global stop (the release). Returns false when it could not be removed: the release is then refused and the server stays stopped. */
   clearGlobalStop?: () => boolean;
-  /** Whether motion commands must be refused right now: the option safety.latchGlobalStop is on and the global stop is on. Without it nothing is held back. */
+  /** Whether motion commands must be refused right now: the option safety.latchGlobalStop (on by default) is on and the global stop is on. */
   motionLatched?: () => boolean;
   /** The clock (milliseconds), for the pause between the secondary work of repeated global stops. */
   now?: () => number;
@@ -318,7 +318,7 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       return res.status(400).json({ error: "unknown command" });
     }
 
-    // With safety.latchGlobalStop on, a global stop holds every command back (stop and disable still pass) until an administrator releases it.
+    // A global stop holds every command back (stop and disable still pass) until an administrator releases it, unless safety.latchGlobalStop was turned off.
     if (command !== "stop" && command !== "disable" && deps.motionLatched?.()) {
       audit?.record({ type: "robot-command", outcome: "refused", userId: (req as any).user?.id, username: (req as any).user?.username, ip: req.ip, robotId, detail: { command, reason: "global-stop-latched" } });
       return res.status(423).json({ error: "the global stop is on: only an administrator can release it before robots move again", code: "global-stop-latched" });

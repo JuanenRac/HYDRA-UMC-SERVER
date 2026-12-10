@@ -32,7 +32,7 @@ export interface SwitchDef {
 export const SWITCHES: readonly SwitchDef[] = [
   { id: 'health.open', section: 'health', key: 'open', riskyWhen: true, label: 'sw_health_open', warning: 'warn_health_open', confirm: 'confirm_health_open', warningCode: 'health_open' },
   { id: 'safety.publishGlobalStop', section: 'safety', key: 'publishGlobalStop', riskyWhen: null, label: 'sw_publish_stop', warning: null, confirm: null, warningCode: 'global_stop_published' },
-  { id: 'safety.latchGlobalStop', section: 'safety', key: 'latchGlobalStop', riskyWhen: null, label: 'sw_latch_stop', warning: null, confirm: null, warningCode: null },
+  { id: 'safety.latchGlobalStop', section: 'safety', key: 'latchGlobalStop', riskyWhen: false, label: 'sw_latch_stop', warning: 'warn_latch_stop_off', confirm: 'confirm_latch_stop_off', warningCode: 'global_stop_not_latched' },
   { id: 'production.requireSignedFlash', section: 'production', key: 'requireSignedFlash', riskyWhen: null, label: 'sw_require_signed_flash', warning: null, confirm: null, warningCode: null },
   { id: 'production.requireAsymmetricSignature', section: 'production', key: 'requireAsymmetricSignature', riskyWhen: null, label: 'sw_require_asymmetric_signature', warning: null, confirm: null, warningCode: null },
   { id: 'safety.framErase', section: 'safety', key: 'framErase', riskyWhen: true, label: 'sw_fram_erase', warning: 'warn_fram_erase', confirm: 'confirm_fram_erase', warningCode: 'fram_erase_on', sendsConfirm: true },

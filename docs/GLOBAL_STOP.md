@@ -11,7 +11,7 @@ last word, and a part that has not adopted this contract is exactly as safe as i
 | Clients | One touch on the stop button calls `POST /api/stop-all` (retried with a short timeout; a stop that was not confirmed is shown as such). | Done in the control apps. |
 | Server | `POST /api/stop-all` stops every robot of every controller, whoever reserved it, and switches every valve and pump off. In memory first, then the stop is written to disk, then the settings, then the WebSocket deltas. It is never rate limited. | Done. |
 | Server, after a restart | The written stop is read back at start-up: the server comes back stopped (and tells the apps so) until an administrator releases it. | Done. |
-| Server, commands | With the option `safety.latchGlobalStop` on, every command that is not `stop` or `disable` is refused with `423` while the stop is on. | Done, off by default. |
+| Server, commands | Every command that is not `stop` or `disable` is refused with `423` while the stop is on (option `safety.latchGlobalStop`). | Done, on by default. |
 | Announcement | When the option `safety.publishGlobalStop` is on, the server also publishes a retained `SAFE_STOP` on the MQTT bridge. | Done, off by default. |
 | Bridges and services | Subscribe to the announcement and refuse any motion command while the state is `SAFE_STOP`. | Contract defined here; each bridge adopts it on its own. |
 | Controller firmware | A hardware stop on the bus of the controller. | Not part of the server; needs the real bench. |
@@ -34,7 +34,7 @@ last word, and a part that has not adopted this contract is exactly as safe as i
 
 ## Commands while the stop is on
 
-By default the global stop stops the robots and announces it, and nothing more: a later `play` or `jog` from a person is accepted by the server (the bridges that adopt the MQTT contract below refuse motion on their own). With `safety.latchGlobalStop` on (Server Admin, or `HYDRA_UMC_SAFETY_LATCH_STOP=1`; the environment wins) the server itself refuses every command of `POST /api/robot/{id}/command` except `stop` and `disable` with `423` (`global-stop-latched`) while the stop is on, until an administrator releases it.
+By default the global stop holds: the server refuses every command of `POST /api/robot/{id}/command` except `stop` and `disable` with `423` (`global-stop-latched`) while the stop is on, until an administrator releases it. An administrator can turn this off (`safety.latchGlobalStop` in Server Admin, or `HYDRA_UMC_SAFETY_LATCH_STOP=0`; the environment wins); a later `play` or `jog` from a person is then accepted by the server (the bridges that adopt the MQTT contract below refuse motion on their own).
 
 ## One stop state for the apps
 
@@ -54,7 +54,7 @@ The apps show one state for both stops. The server reads the physical emergency 
 | `safety.publishGlobalStop` (Server Admin, or `HYDRA_UMC_SAFETY_PUBLISH_STOP=1`; the environment wins) | Announce a global stop and its release on the MQTT bridge. | Off. The bridge itself must also be on (`mqtt.mode` not `off`). |
 | `safety.globalStopKeyFile` of the security file (or `HYDRA_UMC_GLOBAL_STOP_KEY_FILE`; the environment wins; no route sets this path) | Sign the announcement (`issued_at_ms`, `signature`) with the key of the file (at least 32 characters, mode 600), the same one the bridges get in `HYDRA_UMC_<NAME>_GLOBAL_STOP_KEY_FILE`: they obey every `SAFE_STOP` and believe only a signed `READY`. If the file cannot be used, a stop is announced unsigned and a release is not announced. | Not set: unsigned. |
 | `safety.signGlobalStop` and `safety.globalStopKey` (Server Admin, or `PUT /api/admin/server-config`, administrator only) | The same signature with a key an administrator stores in this server. `globalStopKey` (32 to 256 printable characters) is write only: it is saved to `data/global-stop.key` (mode 600) and is never answered, logged or audited; it is accepted only over HTTPS or from the machine itself. `null` removes it, with the switch off. Give the bridges the same key. A key file named in the row above wins and locks both (409). | Off, no key. |
-| `safety.latchGlobalStop` (Server Admin, or `HYDRA_UMC_SAFETY_LATCH_STOP=1`; the environment wins) | Refuse every command except `stop` and `disable` with `423` while the global stop is on. | Off. |
+| `safety.latchGlobalStop` (Server Admin, or `HYDRA_UMC_SAFETY_LATCH_STOP`; the environment wins) | Refuse every command except `stop` and `disable` with `423` while the global stop is on. | On. |
 
 ## Related
 

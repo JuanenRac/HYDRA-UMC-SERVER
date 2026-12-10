@@ -357,7 +357,7 @@ export interface SafetyFile {
   globalStopKeyFile?: string;
   /** Whether the announcement is signed with the key an administrator stored through Server Admin (default: no). Ignored while a key file is named above or in the environment. */
   signGlobalStop?: boolean;
-  /** Whether, while the global stop is on, the server refuses every motion command with 423 (stop and disable still pass) until an administrator releases the stop (default: no). */
+  /** Whether, while the global stop is on, the server refuses every motion command with 423 (stop and disable still pass) until an administrator releases the stop (default: yes). */
   latchGlobalStop?: boolean;
   /** Whether the erase and the self-test of the F-RAM of the kinematic brain are offered (default: no). Also needs the bridge started with --enable-fram-erase and a firmware built for it. */
   framErase?: boolean;
@@ -975,11 +975,11 @@ export function resolveSafetyPublishStop(env: string | undefined, file: Security
   return { value: false, source: "default" };
 }
 
-/** Refusing motion while the global stop is on: only the exact word "1" in the environment switches it on; the default is off (the stop does not hold back the commands of the server). */
+/** Refusing motion while the global stop is on: ON by default. Only an explicit "0", "false", "off" or "no" in the environment (or `false` saved by an administrator) lets commands pass during a stop. */
 export function resolveSafetyLatchStop(env: string | undefined, file: SecurityFile): { value: boolean; source: Source } {
-  if (isSet(env)) return { value: env.trim() === "1", source: "env" };
+  if (isSet(env)) return { value: !["0", "false", "off", "no"].includes(env.trim().toLowerCase()), source: "env" };
   if (typeof file.safety?.latchGlobalStop === "boolean") return { value: file.safety.latchGlobalStop, source: "config" };
-  return { value: false, source: "default" };
+  return { value: true, source: "default" };
 }
 
 /** Do the camera pictures need a ticket or a signed-in client? Yes, unless the environment says open/off/false/0/no/allow or an administrator opened them. */
@@ -1633,7 +1633,7 @@ export class SecurityConfig {
     return { value: this.globalStopKeyFile() !== undefined, source, keyStored: managed !== undefined && globalStopKeyUsable(managed), external };
   }
 
-  /** Whether motion commands are refused while the global stop is on (off unless an administrator turned it on). */
+  /** Whether motion commands are refused while the global stop is on (on unless the environment or an administrator turned it off). */
   globalStopLatched(): boolean {
     return resolveSafetyLatchStop(this.options.env.safetyLatchStop, this.file).value;
   }
@@ -2442,6 +2442,7 @@ export class SecurityConfig {
       }
       next.safety = merged;
       if (safetyPatch.publishGlobalStop === true) warnings.push("global_stop_published");
+      if (safetyPatch.latchGlobalStop === false) warnings.push("global_stop_not_latched");
       if (safetyPatch.framErase === true) warnings.push("fram_erase_on");
     }
 

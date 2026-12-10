@@ -217,7 +217,7 @@ CORS は、設定可能な許可リスト（`CORS_ALLOWED_ORIGINS`、下記「�
 - `HYDRA_UMC_LOG_MAX_BYTES` と `HYDRA_UMC_LOG_KEEP` - サーバーログをローテーションするサイズ（既定 10 MB）と、保持するローテーション済みファイルの数（既定 1）。
 - `HYDRA_UMC_SETTINGS_STORE`、`HYDRA_UMC_SETTINGS_BACKUPS`、`HYDRA_UMC_SETTINGS_BACKUP_INTERVAL_S` - 既定では設定（`settings.json` とポイントファイル）はジャーナル付きの全か無かの単位として書き込まれます。中断された書き込みは次回起動時に完了または破棄され、`settings.json` のコピーが `data/backups/` に保存され（10 件、最短 600 秒間隔）、壊れた `settings.json` は最新の正常なコピーから復元されます。`HYDRA_UMC_SETTINGS_STORE=plain` でファイルを 1 つずつ書く方式に戻せ、`HYDRA_UMC_SETTINGS_BACKUPS=0` でコピーを無効にできます。
 - AI リレーのアクセス、ホスト情報のサインイン要否、TLS（証明書と鍵のパス、証明書の SHA-256 フィンガープリント付き）は、管理者が制御アプリのサーバー管理画面から変更することもできます。環境変数で設定された値が優先され、ロック表示になります。サインイン要否は無効にする前に確認を求め、TLS は次回起動時に反映されます。
-- `HYDRA_UMC_SAFETY_LATCH_STOP` (`safety.latchGlobalStop`) —— 既定はオフです。グローバル停止中は、`stop` と `disable` 以外のロボットコマンドをすべて `423` で拒否します。グローバル停止そのものには回数制限がなく、応答の前に `data/global-stop.json` へ書き込まれます。再起動後も、管理者が `POST /api/stop-all/release` を呼ぶまでサーバーは停止状態で戻ります。
+- `HYDRA_UMC_SAFETY_LATCH_STOP` (`safety.latchGlobalStop`) —— 既定はオンです(`0` でオフ)。グローバル停止中は、`stop` と `disable` 以外のロボットコマンドをすべて `423` で拒否します。グローバル停止そのものには回数制限がなく、応答の前に `data/global-stop.json` へ書き込まれます。再起動後も、管理者が `POST /api/stop-all/release` を呼ぶまでサーバーは停止状態で戻ります。
 - `role` なしで作成したアカウントは `viewer`(読み取り専用)になります。管理者は `"admin"` を指定したときだけ作成されます。
 - 本番では、デプロイ用テンプレートの例の `JWT_SECRET` やブートストラップパスワード、32 文字未満の `JWT_SECRET`、12 文字未満のブートストラップパスワードでは起動を拒否します。
 
