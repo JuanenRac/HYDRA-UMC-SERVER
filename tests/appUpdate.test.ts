@@ -15,7 +15,7 @@ import zlib from "node:zlib";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { ApkError, readApk } from "../src/apkInfo";
-import { AppUpdates, appUpdateSettings } from "../src/appUpdate";
+import { AppUpdates, appUpdateSettings, RELEASE_APP_SIGNER_SHA256 } from "../src/appUpdate";
 import { registerAppUpdateRoutes } from "../src/routes/appUpdateRoutes";
 
 const u16 = (v: number) => { const b = Buffer.alloc(2); b.writeUInt16LE(v); return b; };
@@ -110,7 +110,8 @@ test("the update of the apps is off by default and a list of certificates that c
   assert.equal(appUpdateSettings(undefined).enabled, false);
   for (const value of ["true", 1, null]) assert.equal(appUpdateSettings({ enabled: value }).enabled, false);
   assert.equal(appUpdateSettings({}).maxBytes, 200 * 1024 * 1024);
-  assert.equal(appUpdateSettings({}).signerPinned, false);
+  assert.deepEqual(appUpdateSettings({}).signers, [RELEASE_APP_SIGNER_SHA256]);
+  assert.equal(appUpdateSettings({}).signerPinned, true);
   assert.equal(appUpdateSettings({ signerSha256: [] }).signerPinned, false);
   assert.deepEqual(appUpdateSettings({ signerSha256: ["AA:".repeat(31) + "AA"] }).signers, ["aa".repeat(32)]);
   for (const broken of ["nonsense", ["nonsense"], 5]) {
@@ -128,7 +129,7 @@ async function bench(options: Options = {}) {
   fs.mkdirSync(bundleDir);
   const folder = path.join(dir, "app-updates");
   const audit: Array<Record<string, any>> = [];
-  const settings = { enabled: options.enabled !== false, bundleDir, signerSha256: options.signers, maxMb: options.maxMb ?? 1 };
+  const settings = { enabled: options.enabled !== false, bundleDir, signerSha256: options.signers ?? [], maxMb: options.maxMb ?? 1 };
   const apps = new AppUpdates({ settings: () => appUpdateSettings(settings), folder: () => folder, free: () => options.free ?? 10 * 1024 ** 3 });
   const app = express();
   app.use(express.json());

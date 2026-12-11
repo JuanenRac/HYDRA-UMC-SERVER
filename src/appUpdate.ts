@@ -13,8 +13,8 @@
 // (same certificate as the installed one, higher versionCode, SHA-256) or the one of Android when it installs.
 //
 // Settings, `appUpdates` in the server configuration (file only): `enabled` (false by default: the routes answer 404), `maxMb` (200, 1 to 1024), `minFreeMb`
-// (500: what must stay free on the disk), `signerSha256` (the SHA-256 of the accepted signing certificates; none listed: any signed APK, and a later one must
-// keep the certificate) and `bundleDir` (where the root helper leaves the apps of a bundle, /var/lib/hydra-umc-apps).
+// (500: what must stay free on the disk), `signerSha256` (the SHA-256 of the accepted signing certificates; not written: only the one of the HYDRA-UMC releases;
+// an empty list: any signed APK, and a later one must keep the certificate) and `bundleDir` (where the root helper leaves the apps of a bundle, /var/lib/hydra-umc-apps).
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -26,6 +26,8 @@ export const APP_IDS = ["phone", "watch"] as const;
 export type AppId = (typeof APP_IDS)[number];
 export const APP_PACKAGE = "com.hydraumc.control";
 export const APP_BUNDLE_DIR = "/var/lib/hydra-umc-apps";
+/** The signing certificate of the published phone and watch apps: public, it is inside every APK. */
+export const RELEASE_APP_SIGNER_SHA256 = "f9672bb1b16041f80e7d67b60042e25581442450735797e5f9a14420682bd589";
 const MB = 1024 * 1024;
 
 export const isAppId = (value: unknown): value is AppId => APP_IDS.includes(value as AppId);
@@ -42,7 +44,7 @@ export interface AppUpdateSettings {
   enabled: boolean;
   maxBytes: number;
   minFreeBytes: number;
-  /** Whether a list of accepted certificates was written: an APK signed with any other is refused. */
+  /** Whether only some certificates are accepted: an APK signed with any other is refused. */
   signerPinned: boolean;
   signers: string[];
   bundleDir: string;
@@ -51,9 +53,9 @@ export interface AppUpdateSettings {
 export function appUpdateSettings(file: AppUpdatesFile | undefined): AppUpdateSettings {
   const whole = (value: unknown, fallback: number, low: number, high: number) =>
     typeof value === "number" && Number.isFinite(value) ? Math.min(high, Math.max(low, Math.floor(value))) : fallback;
-  const listed = file?.signerSha256;
+  const listed = file?.signerSha256 === undefined ? [RELEASE_APP_SIGNER_SHA256] : file.signerSha256;
   // a list that is there but cannot be read accepts nothing, rather than everything
-  const signerPinned = listed !== undefined && !(Array.isArray(listed) && listed.length === 0);
+  const signerPinned = !(Array.isArray(listed) && listed.length === 0);
   const signers = (Array.isArray(listed) ? listed : [listed]).map((v) => (typeof v === "string" ? v.replace(/[:\s]/g, "").toLowerCase() : "")).filter((v) => /^[0-9a-f]{64}$/.test(v));
   return {
     enabled: file?.enabled === true,

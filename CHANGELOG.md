@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- **The server hands out the update of the Android apps, with no GitHub, off by default** (`appUpdates.enabled`): a signed-in phone reads which version of the phone app and of the watch app the server holds and downloads it (`GET /api/app-updates`, `GET /api/app-updates/{app}/apk`). An administrator uploads the signed APK (`POST /api/admin/app-updates/upload`, with `maintenance.enabled` and the proof of a recent sign-in) or it comes inside an update bundle. Another package, an unsigned file, another signing certificate or a version that is not newer is refused, and `appUpdates.signerSha256` can name the only certificate accepted.
+- **The server hands out the update of the Android apps, with no GitHub, off by default** (`appUpdates.enabled`): a signed-in phone reads which version of the phone app and of the watch app the server holds and downloads it (`GET /api/app-updates`, `GET /api/app-updates/{app}/apk`). An administrator uploads the signed APK (`POST /api/admin/app-updates/upload`, with `maintenance.enabled` and the proof of a recent sign-in) or it comes inside an update bundle. Another package, an unsigned file, another signing certificate or a version that is not newer is refused, and only APKs signed with the certificate of the HYDRA-UMC releases are accepted unless `appUpdates.signerSha256` says otherwise.
 
 ## [0.8.3.7] - Update from a signed file and hardening of the relays
 
