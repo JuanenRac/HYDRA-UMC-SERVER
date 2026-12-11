@@ -83,7 +83,7 @@ export type RowState = "waiting" | "running" | "done" | "failed" | "rolled_back"
 export type FleetState = "planned" | "running" | "done" | "failed" | "blocked" | "interrupted";
 
 export interface FleetRow {
-  name: string; kind: "repo" | "svc" | "frontend"; repo: string; installed: string | null; latest: string | null; action: RowAction; reason: string; state: RowState;
+  name: string; kind: "repo" | "svc" | "frontend" | "app"; repo: string; installed: string | null; latest: string | null; action: RowAction; reason: string; state: RowState;
   step: string; substep: string; substeps: number; detail: string; error: string; order: number; elapsedS: number; freeMb: number | null; needMb: number | null; unitRestored: boolean | null;
   /** Root helper only: the version kept to go back to. */
   previous?: string;
@@ -124,7 +124,7 @@ export function parseFleetReport(raw: unknown): FleetReport | null {
     const r = (typeof item === "object" && item !== null ? item : {}) as Record<string, unknown>;
     if (typeof r.name !== "string" || !NAME.test(r.name) || !ACTIONS.includes(String(r.action)) || !ROW_STATES.includes(String(r.state))) continue;
     rows.push({
-      name: r.name, kind: r.kind === "repo" || r.kind === "frontend" ? r.kind : "svc", repo: text(r.repo, 80), installed: typeof r.installed === "string" ? r.installed.slice(0, 40) : null,
+      name: r.name, kind: r.kind === "repo" || r.kind === "frontend" || r.kind === "app" ? r.kind : "svc", repo: text(r.repo, 80), installed: typeof r.installed === "string" ? r.installed.slice(0, 40) : null,
       latest: typeof r.latest === "string" ? r.latest.slice(0, 40) : null, action: r.action as RowAction, reason: text(r.reason, 60), state: r.state as RowState, step: text(r.step, 30),
       substep: text(r.substep, 40), substeps: whole(r.substeps) ?? 0, detail: text(r.detail, 200), error: text(r.error, 40), order: whole(r.order) ?? rows.length, elapsedS: whole(r.elapsedS) ?? 0,
       freeMb: whole(r.freeMb), needMb: whole(r.needMb), unitRestored: typeof r.unitRestored === "boolean" ? r.unitRestored : null,

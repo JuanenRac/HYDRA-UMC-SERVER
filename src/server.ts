@@ -83,6 +83,8 @@ import { registerFleetUpdateRoutes } from "./routes/fleetUpdateRoutes";
 import { FleetUpdate, fleetSettings, type FleetFile } from "./fleetUpdate";
 import { registerUpdateBundleRoutes } from "./routes/updateBundleRoutes";
 import { bundleUploadSettings, type BundleUploadFile } from "./updateBundle";
+import { registerAppUpdateRoutes } from "./routes/appUpdateRoutes";
+import { AppUpdates, appUpdateSettings, type AppUpdatesFile } from "./appUpdate";
 import { writeDetectionHefSettings } from "./detectionHefSettings";
 import type { MaintenanceFile } from "./securityConfig";
 import { advertisedAddresses } from "./advertisedAddresses";
@@ -755,6 +757,12 @@ async function startServer() {
       const account = findUser(String(user?.username ?? ""));
       return account !== undefined && effectiveId(account) === effectiveId(user) && (await verifyPassword(password, account.passwordHash));
     },
+  });
+
+  // The Android apps of the phone and the watch handed out by this server, with no GitHub (appUpdates.enabled, off by default: 404; managing them also needs maintenance.enabled).
+  registerAppUpdateRoutes(app, {
+    authenticate, requireAdmin, audit, guard: applyGuard, applyEnabled: () => security.maintenanceEnabled(),
+    apps: new AppUpdates({ settings: () => appUpdateSettings((loadServerConfig() as { appUpdates?: AppUpdatesFile }).appUpdates), folder: () => path.join(dataPath, "app-updates") }),
   });
 
   registerPowerRoutes(app, { audit });

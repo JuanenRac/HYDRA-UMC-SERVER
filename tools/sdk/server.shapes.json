@@ -2413,7 +2413,8 @@
           "enum": [
             "repo",
             "svc",
-            "frontend"
+            "frontend",
+            "app"
           ]
         },
         "repo": {
@@ -3284,6 +3285,102 @@
               "type": "null"
             }
           ]
+        }
+      }
+    },
+    "AppUpdatePackage": {
+      "type": "object",
+      "required": [
+        "app",
+        "packageName",
+        "versionName",
+        "versionCode",
+        "size",
+        "sha256",
+        "signerSha256",
+        "source",
+        "addedAt"
+      ],
+      "description": "One Android app the server holds, as read from its APK.",
+      "properties": {
+        "app": {
+          "type": "string",
+          "enum": [
+            "phone",
+            "watch"
+          ]
+        },
+        "packageName": {
+          "type": "string"
+        },
+        "versionName": {
+          "type": "string"
+        },
+        "versionCode": {
+          "type": "integer"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "sha256": {
+          "type": "string",
+          "description": "SHA-256 of the whole file, 64 lowercase hexadecimal digits."
+        },
+        "signerSha256": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "SHA-256 of each signing certificate named in the signature block of the APK."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "upload",
+            "bundle"
+          ],
+          "description": "Uploaded in Studio, or brought by an update bundle."
+        },
+        "addedAt": {
+          "type": "string"
+        }
+      }
+    },
+    "AppUpdateList": {
+      "type": "object",
+      "required": [
+        "apps"
+      ],
+      "description": "The Android apps the server offers; empty when it holds none.",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/AppUpdatePackage"
+          }
+        }
+      }
+    },
+    "AppUpdateAdminStatus": {
+      "type": "object",
+      "required": [
+        "maxBytes",
+        "signerPinned",
+        "apps"
+      ],
+      "description": "The apps held, the size an uploaded APK may have and whether only listed signing certificates are accepted.",
+      "properties": {
+        "maxBytes": {
+          "type": "integer"
+        },
+        "signerPinned": {
+          "type": "boolean"
+        },
+        "apps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/AppUpdatePackage"
+          }
         }
       }
     }
