@@ -3383,6 +3383,99 @@
           }
         }
       }
+    },
+    "DocsPassage": {
+      "type": "object",
+      "required": [
+        "citation",
+        "source",
+        "heading",
+        "text",
+        "score",
+        "coverage"
+      ],
+      "description": "One section of the documentation that matches the question, as the documentation service found it. Nothing in it is generated: `text` is a piece of the document and `answer`, when asked for, is the sentence of it that holds most words of the question.",
+      "properties": {
+        "citation": {
+          "type": "string",
+          "description": "Which document, which section of it and which bytes of it (`source#index@sha256`), so that anyone holding the file can check it."
+        },
+        "source": {
+          "type": "string",
+          "description": "The name of the document, with no folder."
+        },
+        "heading": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string",
+          "description": "The text of the section, cut to at most 4000 characters."
+        },
+        "answer": {
+          "type": "string",
+          "description": "The sentence of the section that best answers the question; only when the server asked for it."
+        },
+        "score": {
+          "type": "number"
+        },
+        "coverage": {
+          "type": "number",
+          "description": "The share of the distinct words of the question that the section holds, 0 to 1."
+        }
+      }
+    },
+    "DocsCorpus": {
+      "type": "object",
+      "required": [
+        "signed"
+      ],
+      "description": "Which documentation answered.",
+      "properties": {
+        "release": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The release the documentation bundle was built for; null for an index built from documents on the machine."
+        },
+        "signed": {
+          "type": "boolean",
+          "description": "Whether the bundle carried a valid signature."
+        },
+        "builtAtMs": {
+          "type": "integer"
+        }
+      }
+    },
+    "DocsAnswer": {
+      "type": "object",
+      "required": [
+        "question",
+        "answerable",
+        "results"
+      ],
+      "description": "The answer of the documentation search: the sections that match, or the reason none is good enough. `answerable` false means the documentation has nothing that answers the question, and `results` is then empty.",
+      "properties": {
+        "question": {
+          "type": "string"
+        },
+        "answerable": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the question is not answerable, empty when it is."
+        },
+        "results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/DocsPassage"
+          }
+        },
+        "corpus": {
+          "$ref": "#/components/schemas/DocsCorpus"
+        }
+      }
     }
   }
 }

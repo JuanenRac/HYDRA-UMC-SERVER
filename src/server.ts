@@ -116,6 +116,7 @@ import { registerTotpRoutes } from "./routes/totpRoutes";
 import { registerSettingsRoutes } from "./routes/settings";
 import { registerStaticRoutes } from "./routes/staticRoutes";
 import { registerAssistantRoutes } from "./routes/assistantRoutes";
+import { registerDocsRoutes } from "./routes/docsRoutes";
 import { registerLocalAiRoutes, registerRulConfigRoute, rulSettings } from "./routes/localAiRoutes";
 import { effectiveAiPorts, loadPortsRegistry } from "./portsRegistry";
 import { registerInfoRoutes } from "./routes/infoRoutes";
@@ -485,6 +486,9 @@ async function startServer() {
       const entry = livenessTracker.report(getSettings(), staleAfterS).robots.find((r) => r.robot_id === robotId);
       return entry ? { state: entry.state, ageS: entry.age_s } : undefined;
     } });
+
+  // The search of the documentation of the installation (HYDRA-UMC-DOCS-QA): a read, 503 until HYDRA_UMC_DOCS_QA_URL is set.
+  registerDocsRoutes(app, { authenticate, getSettings });
 
   const commandRoutes = registerCommandRoutes(app, {
     authenticate,

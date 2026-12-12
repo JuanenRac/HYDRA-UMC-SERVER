@@ -91,6 +91,15 @@ export const SPI_BRIDGE_FLASH_TIMEOUT_MS = Math.min(
   600000,
 );
 
+// The search of the documentation (HYDRA-UMC-DOCS-QA, src/routes/docsRoutes.ts). Same reasoning as VOICE_UI_URL: no URL, no route (503). The service takes the identity of
+// this server (a signed token) when the identity is on, or the bearer token of its own given here; the browser never sees either.
+export const DOCS_QA_URL = (process.env.HYDRA_UMC_DOCS_QA_URL || "").replace(/\/$/, "");
+export const DOCS_QA_TOKEN = process.env.HYDRA_UMC_DOCS_QA_TOKEN || "";
+export const DOCS_QA_TIMEOUT_MS = Math.min(
+  Math.max(Number(process.env.HYDRA_UMC_DOCS_QA_TIMEOUT_MS) || 4000, 250),
+  10000,
+);
+
 export const VOICE_REQUEST_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export function validateVoiceTurnPayload(payload: unknown): string | null {

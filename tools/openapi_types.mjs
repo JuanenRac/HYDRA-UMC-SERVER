@@ -84,6 +84,7 @@ export const RESPONSES = {
   "GET /api/admin/update-bundle": ref("UpdateBundleStatus"),
   "POST /api/admin/update-bundle/upload": ref("UpdateBundleStatus"),
   "POST /api/admin/update-bundle/install": ref("UpdateBundleStatus"),
+  "GET /api/docs/search": ref("DocsAnswer"),
   "GET /api/app-updates": ref("AppUpdateList"),
   "GET /api/admin/app-updates": ref("AppUpdateAdminStatus"),
   "POST /api/admin/app-updates/upload": ref("AppUpdateAdminStatus"),
@@ -180,6 +181,8 @@ export const RESPONSES = {
 // Query parameters of routes whose handler hands the whole query on (or reads it through a helper), so the scan of `req.query.<name>` cannot see them.
 export const QUERY_PARAMETERS = {
   "POST /api/hardware/canota/flash": ["downgrade_from", "hardware_id", "header", "key_id", "min_bootloader", "relay", "rollback_counter", "signature", "slot", "target", "tier", "version_major", "version_minor", "version_patch"],
+  // read by src/docsSearch.ts (parseDocsQuery) from the query of the request, not by name in the handler
+  "GET /api/docs/search": ["q", "top_k"],
   "GET /api/telemetry/aggregate": ["agg", "before", "bucketMs", "end", "field", "kind", "sourceId", "start"],
   "GET /api/telemetry/query": ["before", "cursor", "end", "field", "kind", "limit", "sourceId", "start"],
 };
