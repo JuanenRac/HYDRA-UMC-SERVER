@@ -28,9 +28,6 @@ on:
       - "package-lock.json"
       - ".github/workflows/container-bench.yml"
   workflow_dispatch:
-  schedule:
-    - cron: "7 3 * * 1"  # weekly (Monday, UTC), on a minute of its own so that the benches do not queue behind each other
-
 permissions:
   contents: read
 
