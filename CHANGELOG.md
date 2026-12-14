@@ -2,12 +2,15 @@
 
 ## [Unreleased]
 
+## [0.8.3.7] - Update from a signed file and hardening of the relays
+
+- **The shared tool lock no longer names the removed workflow:** `tools/shared_tools.lock.json` drops `dashboard-dispatch.yml`, which is not part of the repository any more.
+- **READMEs:** the eight READMEs say that the bootstrap administrator is required on the first start.
+
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
 
 - **The server relays the search of the documentation, read-only:** `GET /api/docs/search?q=...&top_k=...` (any signed-in account) asks HYDRA-UMC-DOCS-QA, found by `HYDRA_UMC_DOCS_QA_URL` (503 until it is set), and gives back the matching sections with their citation, or says that none answers the question. The question is checked before anything is sent (1-500 characters, `top_k` a whole number from 1 to 20) and the answer is rebuilt in the shape of the contract: only the fields it names survive, a document loses its folders, a text is cut to 4000 characters and a service that sends more sections than were asked for, or something that is not a documentation answer, is a 502. The service is reached with the signed token of the person, the identity of the server or `HYDRA_UMC_DOCS_QA_TOKEN`; the question is never logged. The OpenAPI document and the copy of the shapes of the SDK carry the route.
 - **The server hands out the update of the Android apps, with no GitHub, off by default** (`appUpdates.enabled`): a signed-in phone reads which version of the phone app and of the watch app the server holds and downloads it (`GET /api/app-updates`, `GET /api/app-updates/{app}/apk`). An administrator uploads the signed APK (`POST /api/admin/app-updates/upload`, with `maintenance.enabled` and the proof of a recent sign-in) or it comes inside an update bundle. Another package, an unsigned file, another signing certificate or a version that is not newer is refused, and only APKs signed with the certificate of the HYDRA-UMC releases are accepted unless `appUpdates.signerSha256` says otherwise.
-
-## [0.8.3.7] - Update from a signed file and hardening of the relays
 
 - **The SDK is pinned to its release 0.8.0.0:** every reference to HYDRA-UMC-SDK in this repository (dependency and workflows) names that tag.
 

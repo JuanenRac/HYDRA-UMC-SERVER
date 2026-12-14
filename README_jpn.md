@@ -143,7 +143,7 @@ HYDRA-UMC SERVER は、HYDRA-UMC マルチロボット・マイクロファク�
 
 | 脅威 | 防御 | 場所 |
 |---|---|---|
-| 既知の鍵で署名されたトークン | `NODE_ENV=production` では、`JWT_SECRET` が空・例のまま・短い場合や初期管理者が無い場合、サーバーは起動を拒否します。開発では起動のたびにランダムな値を作り、`[SECURITY]` の警告を出します | `src/auth.ts`, `src/secretsPolicy.ts` |
+| 既知の鍵で署名されたトークン | `NODE_ENV=production` では、`JWT_SECRET` が空・例のまま・短い場合、または初回起動時に初期管理者が無い場合、サーバーは起動を拒否します。開発では起動のたびにランダムな値を作り、`[SECURITY]` の警告を出します | `src/auth.ts`, `src/secretsPolicy.ts` |
 | サインインへの総当たり、または停止の大量送信 | サインイン失敗はアドレスごとに 15 分で 5 回まで（`429`）、リフレッシュは毎分 120 回までで、`LOGIN_RATE_LIMIT_MAX`、`REFRESH_RATE_LIMIT_MAX` で変更できます。全体停止には回数制限がありません。パスワードはランダムなソルト付きの scrypt で、同時 4 件・待ち 20 件までなので、大量送信でサーバーが枯渇しません | `src/auth.ts`, `src/users.ts` |
 | 盗まれたトークン、またはアドレスから読み取られたトークン | アクセストークンは期限切れになり（`JWT_EXPIRES_IN`、既定 30 日、信頼できる LAN の外では 24 時間を推奨）、ローテーションするリフレッシュトークンで更新されます。WebSocket はトークンを `hydra.bearer` サブプロトコルで受け取り、`HYDRA_UMC_WS_QUERY_TOKEN=allow` で許可しない限り `?token=` を拒否し、起動のたびに警告します | `src/refresh_tokens.ts`, `src/ws.ts` |
 | 同じロボットを 2 つのクライアントが動かす、またはロボットが受け取るべきでないコマンド | ロボットは 1 つのアカウントとウィンドウに予約され、書き込みには `If-Match` が必要で（古いリビジョンは `412`）、閲覧者ロールは書き込めません。ジョグの大きさとヒートベッドの最高目標は管理者が設定した安全制限から来ます。全体停止は予約に関係なく動きます | `src/claimPolicy.ts`, `src/safetyLimits.ts`, `src/routes/commandRoutes.ts` |

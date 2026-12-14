@@ -143,7 +143,7 @@ HYDRA-UMC SERVER 是驱动 HYDRA-UMC 多机器人微工厂单元的独立后端�
 
 | 威胁 | 防御 | 位置 |
 |---|---|---|
-| 用已知密钥签名的令牌 | `NODE_ENV=production` 时，如果 `JWT_SECRET` 为空、是示例值或过短，或没有初始管理员，服务器拒绝启动；开发时每次启动生成随机值并打印 `[SECURITY]` 警告 | `src/auth.ts`, `src/secretsPolicy.ts` |
+| 用已知密钥签名的令牌 | `NODE_ENV=production` 时，如果 `JWT_SECRET` 为空、是示例值或过短，或首次启动时没有初始管理员，服务器拒绝启动；开发时每次启动生成随机值并打印 `[SECURITY]` 警告 | `src/auth.ts`, `src/secretsPolicy.ts` |
 | 对登录的暴力破解，或大量停止请求 | 每个地址每 15 分钟最多 5 次登录失败（`429`），每分钟 120 次刷新，可用 `LOGIN_RATE_LIMIT_MAX` 和 `REFRESH_RATE_LIMIT_MAX` 调整；全局停止从不受限；密码使用带随机盐的 scrypt，同时最多 4 个、排队最多 20 个，洪水请求无法拖垮服务器 | `src/auth.ts`, `src/users.ts` |
 | 被盗的令牌，或从地址中读取的令牌 | 访问令牌会过期（`JWT_EXPIRES_IN`，默认 30 天，在可信局域网之外建议 24 小时），并由轮换的刷新令牌续期；WebSocket 以 `hydra.bearer` 子协议接收令牌，除非 `HYDRA_UMC_WS_QUERY_TOKEN=allow` 重新允许，否则拒绝 `?token=`，每次启动都会警告 | `src/refresh_tokens.ts`, `src/ws.ts` |
 | 两个客户端移动同一个机器人，或机器人不该收到的命令 | 机器人被预约给一个账户和窗口，写入需要 `If-Match`（过期的修订号得到 `412`），观察者角色不能写入，点动幅度和热床最高目标温度来自管理员设置的安全限制；无论预约如何，全局停止都有效 | `src/claimPolicy.ts`, `src/safetyLimits.ts`, `src/routes/commandRoutes.ts` |
