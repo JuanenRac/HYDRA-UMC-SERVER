@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - **The shared project tool and validator are refreshed:** `doctor` counts a CHANGELOG note written right under the version heading, and the ecosystem release check reports a clear problem when `repositories` is not a list.
+- **The README is regenerated from its source:** the iOS app is listed as SwiftUI in the related repositories, in the eight languages.
 - **Tests of the camera routes and of a settings file that cannot be written:** the camera routes are tested against a local stand-in of the streamer: the picture that is passed on, a photo that is saved, listed, served and deleted, a recording that is started, stopped, limited by its size or refused by a full quota, the answers for a camera with no stream or an error, and the refusals for a wrong camera id or host. The settings file of the detection service is tested to leave no temporary file when it cannot replace what is in its place. The floor of the coverage step goes from 94 lines, 92 branches and 93 functions to 95, 92.5 and 93.6 (measured 95.27, 92.58 and 93.68).
 
 ## [0.8.3.7] - Update from a signed file and hardening of the relays
