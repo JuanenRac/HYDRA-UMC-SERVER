@@ -352,3 +352,16 @@ test("the settings file is a small JSON object written whole, readable by its ow
     done();
   }
 });
+
+test("a settings file that cannot replace what is in its place fails and leaves no temporary file", () => {
+  const { dir, done } = scratch();
+  try {
+    // the name the file should take is a folder: the rename fails after the temporary file was written
+    fs.mkdirSync(path.join(dir, "occupied"));
+    assert.throws(() => writeDetectionHefSettings(dir, true, "occupied"));
+    assert.deepEqual(fs.readdirSync(dir).filter((name) => name.endsWith(".tmp")), [], "the temporary file is removed");
+    assert.ok(fs.statSync(path.join(dir, "occupied")).isDirectory(), "what was there is untouched");
+  } finally {
+    done();
+  }
+});
