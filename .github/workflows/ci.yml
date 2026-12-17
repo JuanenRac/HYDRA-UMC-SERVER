@@ -98,7 +98,7 @@ jobs:
           LINE=$(grep -E "all files" "$RUNNER_TEMP/coverage.txt" | awk -F'|' '{gsub(/ /,"",$2); gsub(/ /,"",$3); gsub(/ /,"",$4); print $2" "$3" "$4}')
           echo "lines/branches/functions: $LINE"
           test -n "$LINE"
-          echo "$LINE" | awk '{ if ($1 < 94 || $2 < 92 || $3 < 93) { print "coverage is under the floor (94 lines, 92 branches, 93 functions)"; exit 1 } }'
+          echo "$LINE" | awk '{ if ($1 < 95 || $2 < 92.5 || $3 < 93.6) { print "coverage is under the floor (95 lines, 92.5 branches, 93.6 functions)"; exit 1 } }'
       - name: Validate HYDRA-UMC-SERVER admin UI
         if: ${{ hashFiles('admin-ui/package.json') != '' }}
         working-directory: admin-ui
