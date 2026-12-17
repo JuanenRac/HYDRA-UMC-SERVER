@@ -93,7 +93,7 @@ test("a camera id that is not between 1 and the maximum is refused by every came
     ["POST", "/api/camera/x/recording/stop"],
     ["POST", "/api/camera/0/ptz"],
   ]) {
-    const { status, json } = await call(method, url, {});
+    const { status, json } = await call(method, url, method === "GET" ? undefined : {});
     assert.equal(status, 400, `${method} ${url}`);
     assert.match(json.error, /camera id must be an integer/);
   }
