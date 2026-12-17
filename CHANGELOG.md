@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **Tests of the camera routes and of a settings file that cannot be written:** the camera routes are tested against a local stand-in of the streamer: the picture that is passed on, a photo that is saved, listed, served and deleted, a recording that is started, stopped, limited by its size or refused by a full quota, the answers for a camera with no stream or an error, and the refusals for a wrong camera id or host. The settings file of the detection service is tested to leave no temporary file when it cannot replace what is in its place.
+
 ## [0.8.3.7] - Update from a signed file and hardening of the relays
 
 - **The shared tool lock no longer names the removed workflow:** `tools/shared_tools.lock.json` drops `dashboard-dispatch.yml`, which is not part of the repository any more.
