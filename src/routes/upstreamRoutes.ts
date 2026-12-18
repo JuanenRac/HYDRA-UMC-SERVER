@@ -13,6 +13,8 @@ import { WebSocket } from "ws";
 import { probeTcp } from "../ecosystemStatus";
 import { upstreamHeaders } from "../upstreamAuth";
 import { flashSigningQuery } from "../serverPolicy";
+import { decideManifestFlash, MANIFEST_FLASH_HEADER } from "../manifestFlash";
+import { readManifestKeys } from "./updateRoutes";
 import type { AuditLog } from "../auditLog";
 import { ChannelError, type OpsAgentChannel } from "../opsAgentChannel";
 
@@ -51,6 +53,10 @@ export interface UpstreamDeps {
   requireSignedFlash?: () => boolean;
   /** Whether a firmware flash must carry the Ed25519 signature of its image (production.requireAsymmetricSignature, off by default: a flash without it goes on as before). */
   requireAsymmetricSignature?: () => boolean;
+  /** The settings of a flash that carries a signed update manifest (`updateManifest.flashEnabled`, off by default, and `updateManifest.trustedKeysFile`); absent: off. */
+  manifestFlash?: () => { enabled: boolean; keysFile?: string };
+  /** For tests: the clock, in milliseconds. */
+  now?: () => number;
   /** Whether any robot of the roster is playing a trajectory or paused in one; a flash is refused (409) while it is true. Absent: nothing is known, so nothing is refused. */
   anyRobotMoving?: () => boolean;
   /** The limiter of the routes that take a code or reach a service (the same budget as the other sensitive routes); absent: none. */
@@ -630,8 +636,24 @@ export function registerUpstreamRoutes(app: express.Express, deps: UpstreamDeps)
       for (const key of ["tier", "slot", "relay", "hardware_id", "version_major", "version_minor", "version_patch"]) {
         if (typeof req.query[key] === "string") qs.set(key, req.query[key] as string);
       }
+      // A signed update manifest of the image (header X-Hydra-Update-Manifest, off by default: updateManifest.flashEnabled) is checked first and refuses on any doubt;
+      // the target and the minimum bootloader that go on are then the signed ones.
+      let flashQuery: Record<string, unknown> = req.query;
+      const manifestHeader = req.headers?.[MANIFEST_FLASH_HEADER];
+      if (manifestHeader !== undefined) {
+        const settings = deps.manifestFlash?.() ?? { enabled: false };
+        const decision = decideManifestFlash({
+          header: manifestHeader, image: firmware, query: req.query, enabled: settings.enabled === true,
+          keys: settings.enabled === true ? readManifestKeys(settings.keysFile) : { error: "" }, now: (deps.now ?? Date.now)(),
+        });
+        if (!decision.ok) {
+          industrialLog(`[CANOTA] flash refused by the update manifest code=${decision.code}${decision.reason ? ` reason=${decision.reason}` : ""}`);
+          return res.status(decision.status).json({ error: decision.error, code: decision.code, ...(decision.reason ? { reason: decision.reason } : {}) });
+        }
+        flashQuery = { ...req.query, target: decision.target, min_bootloader: decision.min_bootloader };
+      }
       // The signature of the image (made on the machine that holds the private key; the CM5 holds none) and, for a downgrade, the version installed now.
-      const signed = flashSigningQuery(req.query);
+      const signed = flashSigningQuery(flashQuery);
       if (!signed.ok) return res.status(400).json({ error: signed.error, code: "invalid-flash-signature" });
       // With production.requireSignedFlash on, the flashing service is never asked to take an image that does not say what it is: the signature,
       // the board it is for and the oldest bootloader that may take it all have to be there (the service checks nothing it is not given).

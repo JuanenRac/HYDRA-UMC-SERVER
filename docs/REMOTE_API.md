@@ -758,6 +758,19 @@ process" posture as the Voice UI relay above.
   `HYDRA_UMC_PRODUCTION_REQUIRE_ASYMMETRIC_SIGNATURE=1`, which wins and locks it; off by default) a flash
   without the 128-digit `signature` is refused with `400` `flash-asymmetric-required` before anything is
   sent, so an image that only the old shared-key check could vouch for never goes through.
+  A flash may also carry the signed `UpdateManifest` of its image in the header `X-Hydra-Update-Manifest` (the manifest
+  as JSON, base64 encoded). It is **off by default** (`updateManifest.flashEnabled` of `data/server-config.json`, a
+  boolean read from the file only) and closed on every doubt, before anything is sent: the switch off with the header
+  present is `403` `manifest-flash-disabled`; a header that cannot be read (not base64, not a JSON object, repeated,
+  over 16 KiB) is `400` `manifest-malformed`; no usable list of keys (`updateManifest.trustedKeysFile`) is `503`
+  `manifest-keys-unavailable`; a manifest that is unsigned or whose signature does not pass (unknown or revoked key,
+  changed after signing) is `403` `manifest-rejected` with the verdict in `reason` (the Ed25519 signature is required
+  here whatever `production.requireAsymmetricSignature` says); a signed manifest without `target` or `min_bootloader`
+  is `403` `manifest-incomplete`; an image whose SHA-256 is not the manifest's `sha256` is `403`
+  `manifest-image-mismatch`; a `target` or `min_bootloader` in the query that differs from the signed one is `400`
+  `manifest-target-mismatch` or `manifest-bootloader-mismatch`. When it passes, the signed `target` and
+  `min_bootloader` are the ones handed to the flashing service, which refuses a board that is not the target and a
+  bootloader older than the minimum (the flash then ends as `502`); the other guards of the route still apply.
 - `POST /api/hardware/fram/erase` and `POST /api/hardware/fram/selftest` - **`admin` only** and **off by default**
   (`safety.framErase` of Server Admin, or `HYDRA_UMC_FRAM_ERASE=1`, which wins and locks it): while off both
   answer `403` with `code: "FRAM_ERASE_DISABLED"` and nothing leaves this server. They relay to `spi_bridge`'s
