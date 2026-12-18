@@ -87,6 +87,13 @@ export function guardRefusal(settings: UpdateGuardSettings, ledger: SignInLedger
   return null;
 }
 
+/** What stops turning on the flash with a signed update manifest right now (null: nothing). Unlike an update, the proof is always asked: a flash vouched for by a
+ * manifest skips the signed-flash check of the image, so `maintenance.requireReauth` / `requireTotp` do not lower it (`reauthSeconds` still sets how recent). */
+export function manifestFlashRefusal(settings: UpdateGuardSettings, ledger: SignInLedger, accountId: string, secondFactorOn: boolean): GuardRefusal | null {
+  const refusal = guardRefusal({ ...settings, requireReauth: true, requireTotp: true }, ledger, accountId, secondFactorOn);
+  return refusal && { ...refusal, error: "Turning on the flash with a signed update manifest needs a sign-in made just now with the password and a one-time code" };
+}
+
 type Middleware = (req: any, res: any, next: any) => unknown;
 
 export interface UpdateGuardDeps {

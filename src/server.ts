@@ -43,7 +43,7 @@ import { registerUpstreamRoutes } from "./routes/upstreamRoutes";
 import { channelFromEnv, type OpsAgentChannel } from "./opsAgentChannel";
 import { realSettings, redactSettingsSecrets, setCameraCredentialsViaEnv } from "./serverPolicy";
 import { effectiveId, ensureSeedUser, findUser, verifyPassword } from "./users";
-import { updateGuard, updateGuardSettings } from "./updateGuard";
+import { manifestFlashRefusal, signInLedger, updateGuard, updateGuardSettings } from "./updateGuard";
 import { totpStore } from "./totp";
 import { pruneExpiredRefreshTokens } from "./refresh_tokens";
 import { SafetyLimits, JogArming } from "./safetyLimits";
@@ -478,6 +478,7 @@ async function startServer() {
     logFile: LOG_FILE, getCurrentPort, loadServerConfig, saveServerConfig, security, audit,
     // asked at the time of a request, after the registry below exists
     forgetPhones: (username) => { pushDevices.removeAccount(username); },
+    manifestFlashProof: (req) => manifestFlashRefusal(updateGuardSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance), signInLedger(), effectiveId(req.user), totpStore().enabled(effectiveId(req.user))),
   });
 
   registerSettingsRoutes(app, { authenticate, requireAdmin, loadFullSettingsFromDisk, applySettingsUpdate, getSettings });

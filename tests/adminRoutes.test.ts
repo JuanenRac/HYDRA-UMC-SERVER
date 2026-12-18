@@ -16,6 +16,7 @@ import path from "node:path";
 import { WebSocket } from "ws";
 import { registerAdminRoutes } from "../src/routes/adminRoutes.ts";
 import { SecurityConfig, type SecurityFile } from "../src/securityConfig.ts";
+import { SignInLedger, manifestFlashRefusal, updateGuardSettings } from "../src/updateGuard.ts";
 
 const originalCwd = process.cwd();
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hydra-umc-adminroutes-"));
@@ -31,6 +32,8 @@ const audited: any[] = [];
 const wsClients = new Set<WebSocket>();
 let currentPort = 18200;
 let securityOverride: any = null;
+let signIns = new SignInLedger();
+let secondFactorOn = true;
 
 before(async () => {
   process.chdir(dir);
@@ -53,6 +56,7 @@ before(async () => {
     loadServerConfig: () => ({ ...serverConfig }),
     saveServerConfig: (config) => { savedConfigs.push(config); serverConfig = config; },
     security: security as SecurityConfig,
+    manifestFlashProof: (req) => manifestFlashRefusal(updateGuardSettings((stored as any).maintenance), signIns, req.user.id, secondFactorOn),
     audit: { record: (entry: any) => { audited.push(entry); return undefined as any; } },
   });
   app.use((error: any, _req: any, res: any, _next: any) => res.status(500).json({ error: String(error?.message ?? error) }));
@@ -398,4 +402,48 @@ test("the switch of the flash with a signed update manifest is read and changed 
   assert.equal(off.status, 200);
   assert.deepEqual(off.body.warnings, []);
   assert.equal(off.body.updateManifest.flashEnabled.value, false);
+});
+
+test("turning on the flash with a manifest needs a recent sign-in with the password and a code, and a refusal changes nothing", async () => {
+  // the switches of the updates turned down must not lower this proof
+  stored = { maintenance: { requireReauth: false, requireTotp: false } } as SecurityFile;
+  signIns = new SignInLedger();
+  secondFactorOn = false;
+  savedConfigs.length = 0;
+  audited.length = 0;
+  const body = { updateManifest: { flashEnabled: true, confirm: true }, port: 8123 };
+  const noSecondFactor = await call("PUT", "/api/admin/server-config", body);
+  assert.equal(noSecondFactor.status, 403);
+  assert.equal(noSecondFactor.body.code, "SECOND_FACTOR_NOT_SET_UP");
+  secondFactorOn = true;
+  const noSignIn = await call("PUT", "/api/admin/server-config", body);
+  assert.equal(noSignIn.status, 403);
+  assert.equal(noSignIn.body.code, "REAUTH_REQUIRED");
+  signIns.record("u-boss", false);
+  assert.equal((await call("PUT", "/api/admin/server-config", body)).body.code, "SECOND_FACTOR_REQUIRED");
+  signIns.record("u-other", true);
+  assert.equal((await call("PUT", "/api/admin/server-config", body)).status, 403, "the sign-in of another account proves nothing");
+  assert.equal(stored.updateManifest, undefined, "nothing was turned on");
+  assert.equal(savedConfigs.length, 0, "not even the port sent with it");
+  assert.equal(audited.filter((entry) => entry.type === "update-guard" && entry.outcome === "refused").length, 4);
+});
+
+test("an old sign-in does not turn the flash on, a recent one with a code does, and turning it off asks for nothing", async () => {
+  let now = 1_000_000;
+  stored = {};
+  signIns = new SignInLedger(() => now);
+  secondFactorOn = true;
+  const body = { updateManifest: { flashEnabled: true, confirm: true } };
+  signIns.record("u-boss", true);
+  now += 301_000;
+  assert.equal((await call("PUT", "/api/admin/server-config", body)).body.code, "REAUTH_REQUIRED");
+  signIns.record("u-boss", true);
+  assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: true } })).status, 400, "the confirmation is still needed");
+  const on = await call("PUT", "/api/admin/server-config", body);
+  assert.equal(on.status, 200);
+  assert.deepEqual(on.body.warnings, ["manifest_flash_on"]);
+  signIns = new SignInLedger();
+  assert.equal((await call("PUT", "/api/admin/server-config", body)).status, 200, "already on: no new proof");
+  assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: false } })).status, 200);
+  assert.equal((await call("PUT", "/api/admin/server-config", body)).status, 403, "off again: the next time it is turned on asks again");
 });
