@@ -48,7 +48,9 @@ function signed(fields: Record<string, unknown> = {}, key = TRUSTED): Record<str
 const header = (manifest: unknown) => Buffer.from(JSON.stringify(manifest), "utf8").toString("base64");
 
 async function setup(opts: { enabled?: boolean; keys?: string | undefined; moving?: boolean } = {}) {
-  const { enabled = true, keys = keysFile, moving = false } = opts;
+  const { enabled = true, moving = false } = opts;
+  // `keys: undefined` means no list is configured, so it is not the same as leaving the option out
+  const keys = "keys" in opts ? opts.keys : keysFile;
   const routes: Record<string, Handler[]> = {};
   const app: any = { get() {}, post(p: string, ...h: Handler[]) { routes[`POST ${p}`] = h; }, put() {}, delete() {}, patch() {} };
   const seen: { url?: string }[] = [];
