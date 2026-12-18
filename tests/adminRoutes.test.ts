@@ -379,6 +379,9 @@ test("the restart answers first, records who asked and only then exits", async (
 
 test("the switch of the flash with a signed update manifest is read and changed by an administrator only, with the confirmation, and the key list is only said to be set", async () => {
   stored = {};
+  signIns = new SignInLedger();
+  secondFactorOn = true;
+  signIns.record("u-boss", true);
   const read = await call("GET", "/api/admin/server-config");
   assert.equal(read.status, 200);
   assert.deepEqual(read.body.updateManifest, { flashEnabled: { value: false, source: "default" }, trustedKeysFile: { configured: false } });
