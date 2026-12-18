@@ -373,12 +373,12 @@ test("the restart answers first, records who asked and only then exits", async (
   }
 });
 
-test("the switch of the flash with a signed update manifest is read and changed by an administrator only, with the confirmation, and the key file is only said to be set", async () => {
-  stored = { updateManifest: { trustedKeysFile: "/private/place/keys.json" } };
+test("the switch of the flash with a signed update manifest is read and changed by an administrator only, with the confirmation, and the key list is only said to be set", async () => {
+  stored = {};
   const read = await call("GET", "/api/admin/server-config");
   assert.equal(read.status, 200);
-  assert.deepEqual(read.body.updateManifest, { flashEnabled: { value: false, source: "default" }, trustedKeysFile: { configured: true } });
-  assert.ok(!JSON.stringify(read.body).includes("/private/place"), "the path of the key file is not given");
+  assert.deepEqual(read.body.updateManifest, { flashEnabled: { value: false, source: "default" }, trustedKeysFile: { configured: false } });
+  assert.ok(!JSON.stringify(read.body).includes("trustedKeysFile\":\""), "no path of a key file is given");
   const viewer = { "x-role": "viewer" };
   assert.equal((await call("GET", "/api/admin/server-config", undefined, viewer)).status, 403);
   assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: true, confirm: true } }, viewer)).status, 403);
@@ -393,7 +393,7 @@ test("the switch of the flash with a signed update manifest is read and changed 
   assert.equal(on.status, 200);
   assert.deepEqual(on.body.warnings, ["manifest_flash_on"]);
   assert.deepEqual(on.body.updateManifest.flashEnabled, { value: true, source: "config" });
-  assert.deepEqual(stored.updateManifest, { flashEnabled: true, trustedKeysFile: "/private/place/keys.json" });
+  assert.deepEqual(stored.updateManifest, { flashEnabled: true });
   const off = await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: false } });
   assert.equal(off.status, 200);
   assert.deepEqual(off.body.warnings, []);
