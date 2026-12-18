@@ -98,7 +98,7 @@ test("the corpus is kept only when it says whether it is signed, and the release
 // ---- the route, with a service of the test --------------------------------------------------------------------------------------------------------------------------------------
 
 interface Seen { url: string; authorization?: string }
-async function bench(reply: (seen: Seen) => { status?: number; body?: unknown; raw?: string; hang?: boolean }, options: { token?: string; noUpstream?: boolean; deadUpstream?: boolean; timeoutMs?: number; settings?: unknown; role?: string } = {}) {
+async function bench(reply: (seen: Seen) => { status?: number; body?: unknown; raw?: string; hang?: boolean }, options: { token?: string; noUpstream?: boolean; deadUpstream?: boolean; timeoutMs?: number; settings?: unknown; role?: string; limiter?: (req: any, res: any, next: any) => unknown } = {}) {
   const seen: Seen[] = [];
   const service = http.createServer((req, res) => {
     const entry = { url: req.url ?? "", authorization: req.headers.authorization };
@@ -118,7 +118,7 @@ async function bench(reply: (seen: Seen) => { status?: number; body?: unknown; r
   const app = express();
   registerDocsRoutes(app, {
     authenticate: (req: any, res: any, next: any) => (req.headers.authorization ? ((req.user = { username: "ana", role: options.role ?? "operator" }), next()) : res.status(401).json({ error: "no" })),
-    getSettings: () => options.settings ?? {}, limiter: (_req: any, _res: any, next: any) => next(),
+    getSettings: () => options.settings ?? {}, limiter: options.limiter ?? ((_req: any, _res: any, next: any) => next()),
     upstream: { url: options.noUpstream ? "" : options.deadUpstream ? deadUrl : upstreamUrl, token: options.token ?? "", timeoutMs: options.timeoutMs ?? 2000 },
   });
   const server = app.listen(0, "127.0.0.1");
@@ -203,6 +203,18 @@ test("a service that refuses, answers nonsense or answers text is 502; one that 
     assert.equal(r.status, 503);
     assert.match(((await r.json()) as any).error, /unavailable/);
   } finally { await down.close(); }
+});
+
+test("the limit of requests is applied before the session is checked and before the service is asked", async () => {
+  let calls = 0;
+  const b = await bench(() => ({ body: upstreamAnswer() }), { limiter: (_req: any, res: any, next: any) => (++calls > 2 ? res.status(429).json({ error: "slow down" }) : next()) });
+  try {
+    assert.equal((await b.get("?q=hello")).status, 200);
+    assert.equal((await b.get("?q=hello")).status, 200);
+    assert.equal((await b.get("?q=hello")).status, 429);
+    assert.equal((await b.get("?q=hello", {})).status, 429, "a request without a session is limited too");
+    assert.equal(b.seen.length, 2, "a limited request never reaches the service");
+  } finally { await b.close(); }
 });
 
 test("what the service says in a failure is not repeated to the client", async () => {
