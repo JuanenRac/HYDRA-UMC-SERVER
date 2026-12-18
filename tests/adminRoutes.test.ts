@@ -372,3 +372,30 @@ test("the restart answers first, records who asked and only then exits", async (
     exit.mock.restore();
   }
 });
+
+test("the switch of the flash with a signed update manifest is read and changed by an administrator only, with the confirmation, and the key file is only said to be set", async () => {
+  stored = { updateManifest: { trustedKeysFile: "/private/place/keys.json" } };
+  const read = await call("GET", "/api/admin/server-config");
+  assert.equal(read.status, 200);
+  assert.deepEqual(read.body.updateManifest, { flashEnabled: { value: false, source: "default" }, trustedKeysFile: { configured: true } });
+  assert.ok(!JSON.stringify(read.body).includes("/private/place"), "the path of the key file is not given");
+  const viewer = { "x-role": "viewer" };
+  assert.equal((await call("GET", "/api/admin/server-config", undefined, viewer)).status, 403);
+  assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: true, confirm: true } }, viewer)).status, 403);
+  assert.equal(stored.updateManifest?.flashEnabled, undefined, "a caller that is not an administrator changes nothing");
+  const noConfirm = await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: true } });
+  assert.equal(noConfirm.status, 400);
+  assert.match(noConfirm.body.error, /confirm: true/);
+  assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: "yes", confirm: true } })).status, 400);
+  assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: [] })).status, 400);
+  assert.equal(stored.updateManifest?.flashEnabled, undefined);
+  const on = await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: true, confirm: true } });
+  assert.equal(on.status, 200);
+  assert.deepEqual(on.body.warnings, ["manifest_flash_on"]);
+  assert.deepEqual(on.body.updateManifest.flashEnabled, { value: true, source: "config" });
+  assert.deepEqual(stored.updateManifest, { flashEnabled: true, trustedKeysFile: "/private/place/keys.json" });
+  const off = await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: false } });
+  assert.equal(off.status, 200);
+  assert.deepEqual(off.body.warnings, []);
+  assert.equal(off.body.updateManifest.flashEnabled.value, false);
+});

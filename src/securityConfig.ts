@@ -289,6 +289,14 @@ export interface AtcFile {
   resetEnabled?: boolean;
 }
 
+/** The firmware flash that carries a signed update manifest (POST /api/hardware/canota/flash, src/manifestFlash.ts). */
+export interface UpdateManifestFile {
+  /** Whether a flash may be vouched for by a signed update manifest (default: no; the flash then refuses a manifest with 403). */
+  flashEnabled?: boolean;
+  /** The file with the trusted public keys of the manifests. Read from the file only: GET /api/admin/server-config tells whether it is set, never where it is. */
+  trustedKeysFile?: string;
+}
+
 /** What GET /api/hydra-info tells a client that is not signed in. */
 export interface DiscoveryFile {
   /** Whether the answer lists the addresses of this server on the local network (default: no; it then carries no address). */
@@ -467,6 +475,7 @@ export interface SecurityFile {
   discovery?: DiscoveryFile;
   maintenance?: MaintenanceFile;
   atc?: AtcFile;
+  updateManifest?: UpdateManifestFile;
   detectionHef?: DetectionHefFile;
   auth?: AuthFile;
   presence?: PresenceFile;
@@ -517,6 +526,7 @@ export interface SecurityEnv {
   advertiseAddress?: string;
   maintenance?: string;
   atcReset?: string;
+  manifestFlash?: string;
   jwtAlgorithm?: string;
   jwtAcceptHs256?: string;
   /** HYDRA_UMC_SERVICE_IDENTITY: "1" on, "0" off, as written. */
@@ -581,6 +591,7 @@ export function securityEnvFrom(env: NodeJS.ProcessEnv): SecurityEnv {
     advertiseAddress: env.HYDRA_UMC_ADVERTISE_ADDRESS,
     maintenance: env.HYDRA_UMC_MAINTENANCE,
     atcReset: env.HYDRA_UMC_ATC_RESET,
+    manifestFlash: env.HYDRA_UMC_MANIFEST_FLASH,
     jwtAlgorithm: env.HYDRA_UMC_JWT_ALGORITHM,
     jwtAcceptHs256: env.HYDRA_UMC_JWT_ACCEPT_HS256,
     serviceIdentity: env.HYDRA_UMC_SERVICE_IDENTITY,
@@ -799,6 +810,13 @@ export function resolveMaintenance(env: string | undefined, file: SecurityFile):
 export function resolveAtcReset(env: string | undefined, file: SecurityFile): { value: boolean; source: Source } {
   if (isSet(env)) return { value: env.trim() === "1", source: "env" };
   if (typeof file.atc?.resetEnabled === "boolean") return { value: file.atc.resetEnabled, source: "config" };
+  return { value: false, source: "default" };
+}
+
+/** A firmware flash vouched for by a signed update manifest: only the exact word "1" in the environment switches it on; the default is off. */
+export function resolveManifestFlash(env: string | undefined, file: SecurityFile): { value: boolean; source: Source } {
+  if (isSet(env)) return { value: env.trim() === "1", source: "env" };
+  if (typeof file.updateManifest?.flashEnabled === "boolean") return { value: file.updateManifest.flashEnabled, source: "config" };
   return { value: false, source: "default" };
 }
 
@@ -1207,6 +1225,8 @@ export interface SecuritySnapshot {
   discovery: { advertiseAddress: { value: boolean; source: Source } };
   maintenance: { enabled: { value: boolean; source: Source }; requireReauth: { value: boolean }; requireTotp: { value: boolean }; reauthSeconds: { value: number } };
   atc: { resetEnabled: { value: boolean; source: Source } };
+  /** `trustedKeysFile.configured` tells whether a list of trusted keys is set; where it is never leaves the server. */
+  updateManifest: { flashEnabled: { value: boolean; source: Source }; trustedKeysFile: { configured: boolean } };
   detectionHef: { acceptLoadedReports: { value: boolean; source: Source } };
   /** How the sign-in tokens are signed; the overlap of a rotation is edited in the configuration file. */
   auth: { jwtAlgorithm: { value: JwtAlgorithm; source: Source }; acceptHs256: { value: boolean; source: Source }; keyOverlapSeconds: number; serviceIdentity: { enabled: { value: boolean; source: Source } } };
@@ -1454,6 +1474,16 @@ export class SecurityConfig {
   /** Whether the reset of the arm state of a tool changer answers (off unless an administrator turned it on). */
   atcResetEnabled(): boolean {
     return resolveAtcReset(this.options.env.atcReset, this.file).value;
+  }
+
+  /** Whether a firmware flash may be vouched for by a signed update manifest (off unless an administrator or the environment turned it on). */
+  manifestFlashEnabled(): boolean {
+    return resolveManifestFlash(this.options.env.manifestFlash, this.file).value;
+  }
+
+  /** The file with the trusted keys of the update manifests, as the configuration file holds it (read from the file only). */
+  manifestTrustedKeysFile(): string | undefined {
+    return this.file.updateManifest?.trustedKeysFile;
   }
 
   /** Whether the maintenance routes answer (off unless an administrator turned it on). */
@@ -1710,6 +1740,10 @@ export class SecurityConfig {
         reauthSeconds: { value: updateGuardSettings(this.file.maintenance).seconds },
       },
       atc: { resetEnabled: resolveAtcReset(this.options.env.atcReset, this.file) },
+      updateManifest: {
+        flashEnabled: resolveManifestFlash(this.options.env.manifestFlash, this.file),
+        trustedKeysFile: { configured: typeof this.file.updateManifest?.trustedKeysFile === "string" && this.file.updateManifest.trustedKeysFile.trim() !== "" },
+      },
       detectionHef: { acceptLoadedReports: resolveDetectionHefReports(this.file) },
       auth: { jwtAlgorithm: resolveJwtAlgorithm(this.options.env.jwtAlgorithm, this.file), acceptHs256: resolveJwtAcceptHs256(this.options.env.jwtAcceptHs256, this.file), keyOverlapSeconds: resolveKeyOverlapSeconds(this.file), serviceIdentity: { enabled: resolveServiceIdentity(this.options.env.serviceIdentity, this.file) } },
       presence: (() => {
@@ -2169,6 +2203,24 @@ export class SecurityConfig {
         merged.resetEnabled = atcPatch.resetEnabled;
       }
       next.atc = merged;
+    }
+
+    if (patch.updateManifest !== undefined) {
+      const manifestPatch = patch.updateManifest;
+      if (typeof manifestPatch !== "object" || manifestPatch === null || Array.isArray(manifestPatch)) throw new SecurityConfigError(400, "updateManifest must be an object");
+      if (manifestPatch.confirm !== undefined && typeof manifestPatch.confirm !== "boolean") throw new SecurityConfigError(400, "updateManifest.confirm must be true or false");
+      const merged: UpdateManifestFile = { ...(next.updateManifest ?? {}) };
+      if (manifestPatch.flashEnabled !== undefined) {
+        if (typeof manifestPatch.flashEnabled !== "boolean") throw new SecurityConfigError(400, "updateManifest.flashEnabled must be true or false");
+        if (resolveManifestFlash(this.options.env.manifestFlash, this.file).source === "env") throw lockedBy("HYDRA_UMC_MANIFEST_FLASH");
+        // A flash vouched for by a signed manifest skips the signed-flash check of the image, so turning it on needs the confirmation. Turning it off needs nothing.
+        if (manifestPatch.flashEnabled === true && resolveManifestFlash(this.options.env.manifestFlash, this.file).value !== true) {
+          if (manifestPatch.confirm !== true) throw new SecurityConfigError(400, "Turning on the flash with a signed update manifest needs confirm: true");
+          warnings.push("manifest_flash_on");
+        }
+        merged.flashEnabled = manifestPatch.flashEnabled;
+      }
+      next.updateManifest = merged;
     }
 
     if (patch.detectionHef !== undefined) {
@@ -2733,6 +2785,9 @@ export class SecurityConfig {
     }
     if (patch.atc !== undefined) {
       log(`[SECURITY] ${actor} turned the reset of the arm state of the tool changers (POST /api/tool-arms/reset) ${snapshot.atc.resetEnabled.value ? "on (an administrator can now put back the arm state of a stopped, disarmed robot)" : "off"}.`);
+    }
+    if (patch.updateManifest?.flashEnabled !== undefined) {
+      log(`[SECURITY] ${actor} turned the firmware flash with a signed update manifest (POST /api/hardware/canota/flash) ${snapshot.updateManifest.flashEnabled.value ? "on (a flash may now be vouched for by a manifest signed with a trusted key)" : "off"}.`);
     }
     if (patch.detectionHef?.acceptLoadedReports !== undefined) {
       log(`[SECURITY] ${actor} turned the reports of loaded models of DETECTION-HEF ${snapshot.detectionHef.acceptLoadedReports.value ? "on" : "off"}.`);

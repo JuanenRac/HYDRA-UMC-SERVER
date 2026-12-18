@@ -759,8 +759,8 @@ process" posture as the Voice UI relay above.
   without the 128-digit `signature` is refused with `400` `flash-asymmetric-required` before anything is
   sent, so an image that only the old shared-key check could vouch for never goes through.
   A flash may also carry the signed `UpdateManifest` of its image in the header `X-Hydra-Update-Manifest` (the manifest
-  as JSON, base64 encoded). It is **off by default** (`updateManifest.flashEnabled` of `data/server-config.json`, a
-  boolean read from the file only) and closed on every doubt, before anything is sent: the switch off with the header
+  as JSON, base64 encoded). It is **off by default** (`updateManifest.flashEnabled`, switched from Server Admin with
+  `PUT /api/admin/server-config` (section "The switch of the flash with a signed update manifest" below) or by `HYDRA_UMC_MANIFEST_FLASH=1`, which wins and locks it) and closed on every doubt, before anything is sent: the switch off with the header
   present is `403` `manifest-flash-disabled`; a header that cannot be read (not base64, not a JSON object, repeated,
   over 16 KiB) is `400` `manifest-malformed`; no usable list of keys (`updateManifest.trustedKeysFile`) is `503`
   `manifest-keys-unavailable`; a manifest that is unsigned or whose signature does not pass (unknown or revoked key,
@@ -1040,6 +1040,15 @@ or `HYDRA_UMC_ATC_URL` is not set or when a service is down. Every attempt and i
 switch on needs `confirm: true` in `PUT /api/admin/server-config` (`{"atc": {"resetEnabled": true, "confirm": true}}`, `warnings: ["atc_reset_on"]`);
 turning it off needs nothing.
 
+### The switch of the flash with a signed update manifest: `updateManifest` of `/api/admin/server-config`
+
+Administrator only. `GET /api/admin/server-config` carries `updateManifest: { flashEnabled: { value: <bool>, source: env|config|default }, trustedKeysFile: { configured: <bool> } }`: whether
+the flash of `POST /api/hardware/canota/flash` accepts the header `X-Hydra-Update-Manifest` (off by default) and whether a list of trusted keys is set; the path of that list never
+leaves the server and is written in `data/server-config.json` only. `PUT /api/admin/server-config` takes `{updateManifest: {flashEnabled: true, confirm: true}}`: turning it on needs
+`confirm: true` (`400` otherwise, and `400` for a `flashEnabled` or `confirm` that is not a boolean or an `updateManifest` that is not an object) and the answer carries
+`warnings: [manifest_flash_on]`; turning it off needs nothing. `HYDRA_UMC_MANIFEST_FLASH` (only `1` is on) wins and answers `409` to any change. Every change is written to the server log with
+the account that made it. A caller that is not an administrator gets `403`.
+
 ### The requirement of ROS 2 security of the ROS 2 bridge: `GET /api/ros2-bridge/settings`, `POST /api/ros2-bridge/settings`
 
 The ROS 2 bridge can refuse to start unless the ROS 2 security (SROS2) is fully on in its environment (`security.require_sros2`, **off by default**). STUDIO and SUITE
@@ -1078,6 +1087,7 @@ Environment variables, read once at start (see `docs/PRODUCTION_BOOTSTRAP.md`):
 | `HYDRA_UMC_MQTT_HOME_ASSISTANT=1` | The MQTT bridge also publishes, retained, the discovery configs of each robot under `<discoveryPrefix>/<component>/<node>/<object>/config` (default prefix `homeassistant`, `mqtt.homeAssistant.discoveryPrefix`): one device per robot with its online flag, tool, playback state and joints and, only in `commands` mode, a stop button. Off by default; it applies on the next start. Also `mqtt.homeAssistant.enabled` of `PUT /api/admin/server-config`. See `docs/MQTT_BRIDGE.md`. |
 | `HYDRA_UMC_PRODUCTION_REQUIRE_ASYMMETRIC_SIGNATURE` | `1` makes the firmware flash refuse a request without the Ed25519 `signature` of the image (`400` `flash-asymmetric-required`); `0` is the default (as before). Any other word is ignored. Also `production.requireAsymmetricSignature` of `PUT /api/admin/server-config` (a boolean); the variable locks it. |
 | `HYDRA_UMC_PRODUCTION_REQUIRE_SIGNED_FLASH` | `1` makes the firmware flash (`POST /api/hardware/canota/flash`) refuse a request that does not carry `signature`, `target` and `min_bootloader` (`400` `flash-signature-required`); `0` is the default (as before: they are checked only when sent). Any other word is ignored. Also `production.requireSignedFlash` of `PUT /api/admin/server-config` (a boolean); the variable locks it. |
+| `HYDRA_UMC_MANIFEST_FLASH` | Only `1` lets a firmware flash be vouched for by a signed update manifest (header `X-Hydra-Update-Manifest`); off by default. The variable wins over `updateManifest.flashEnabled` of `PUT /api/admin/server-config` and locks it (`409`). The list of trusted keys (`updateManifest.trustedKeysFile`) is read from `data/server-config.json` only. |
 | `HYDRA_UMC_ALLOW_DAMAGED_CONFIG` | `1` lets the server start on the defaults when `data/server-config.json` or `data/safety-limits.json` exists and cannot be understood. Without it the server refuses to start, names the file and keeps a copy next to it (`<file>.damaged-<stamp>`), because the options saved in it (TLS, the trusted networks, the jog arming, the lowered limits) would otherwise be dropped without a word. A file that is simply not there is a fresh install and needs nothing. |
 | `HYDRA_UMC_PRODUCTION_RDP_LEVEL` | The read-out protection level a production flash of the controller boards sets: `0` (off, the default: nothing is protected) or `1`; any other word is ignored. Level 2 is permanent and is never offered. Also `production.rdpLevel` of `PUT /api/admin/server-config` (an integer, `400` for any other value); the variable locks it. It only records the choice: no flashing tool reads it yet. |
 | `HYDRA_UMC_SAFETY_LATCH_STOP=0` | Turns the hold of the global stop off. By default, while the global stop is on, `POST /api/robot/{id}/command` answers `423` (`global-stop-latched`) to every command except `stop` and `disable`, until an administrator calls `POST /api/stop-all/release`. Only `0`, `false`, `off` or `no` turn it off. Also `safety.latchGlobalStop` of `PUT /api/admin/server-config`. |

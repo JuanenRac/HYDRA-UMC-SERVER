@@ -48,7 +48,7 @@ const serverConfigReader = new ServerConfigReader(SERVER_CONFIG_FILE, (message) 
 
 import type { BleFile } from "./securityConfig";
 import type { MqttFile } from "./mqttBridge";
-import type { BridgeGatewayFile, ConnectionsFile, HealthFile, EcosystemHealthFile, NodeHealthFile, TwinRelayFile, InfoTicketsFile, DeviceTokensFile, UpdateCheckFile, DiscoveryFile, MaintenanceFile, AtcFile, DetectionHefFile, AuthFile, PresenceFile, PushFile, TrustedNetworksFile, RulFile, MavlinkFile, RobotsFile, SafetyFile, JobDispatcherFile, CameraFile, InstallFile, WebsocketFile, LoggingFile, RateLimitsFile, VoiceFile } from "./securityConfig";
+import type { BridgeGatewayFile, ConnectionsFile, HealthFile, EcosystemHealthFile, NodeHealthFile, TwinRelayFile, InfoTicketsFile, DeviceTokensFile, UpdateCheckFile, DiscoveryFile, MaintenanceFile, AtcFile, UpdateManifestFile, DetectionHefFile, AuthFile, PresenceFile, PushFile, TrustedNetworksFile, RulFile, MavlinkFile, RobotsFile, SafetyFile, JobDispatcherFile, CameraFile, InstallFile, WebsocketFile, LoggingFile, RateLimitsFile, VoiceFile } from "./securityConfig";
 
 export interface ServerConfig {
   port?: number;
@@ -71,6 +71,7 @@ export interface ServerConfig {
   discovery?: DiscoveryFile;
   maintenance?: MaintenanceFile;
   atc?: AtcFile;
+  updateManifest?: UpdateManifestFile;
   detectionHef?: DetectionHefFile;
   auth?: AuthFile;
   presence?: PresenceFile;

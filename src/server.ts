@@ -424,8 +424,8 @@ async function startServer() {
     env: securityEnvFrom(process.env),
     load: loadServerConfig,
     save: (file) => {
-      const { aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges } = file;
-      saveServerConfig({ ...loadServerConfig(), aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges });
+      const { aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, updateManifest, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges } = file;
+      saveServerConfig({ ...loadServerConfig(), aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, updateManifest, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges });
     },
     bridgeSigningStatus: () => bridgeSettingsSigner.status(BRIDGE_NAMES),
     writeDetectionHefSettings: (value, file) => { const written = writeDetectionHefSettings(dataPath, value, file); industrialLog(`[SECURITY] DETECTION-HEF settings file written: ${written}`); },
@@ -716,7 +716,7 @@ async function startServer() {
     CONNECTOR_HUB_TIMEOUT_MS, SPI_BRIDGE_URL, SPI_BRIDGE_VERSION_TIMEOUT_MS, SPI_BRIDGE_FLASH_TIMEOUT_MS,
     CONNECTOR_HUB_GATE_URL, SEMANTIC_PLANNER_URL, HIL_BRIDGE_URL, ROS2_BRIDGE_URL, SAFETY_ZONES_URL, ATC_URL, requireOperator, audit, opsAgentChannel,
     atcResetEnabled: () => security.atcResetEnabled(), robotMotion: robotMotionOf(getSettings), requireSignedFlash: () => security.productionRequireSignedFlash(), requireAsymmetricSignature: () => security.productionRequireAsymmetricSignature(),
-    manifestFlash: () => { const block = (loadServerConfig() as { updateManifest?: { flashEnabled?: unknown; trustedKeysFile?: string } }).updateManifest; return { enabled: block?.flashEnabled === true, keysFile: block?.trustedKeysFile }; },
+    manifestFlash: () => ({ enabled: security.manifestFlashEnabled(), keysFile: security.manifestTrustedKeysFile() }),
     anyRobotMoving: anyRobotMovingOf(getSettings), sensitiveRateLimiter, framEraseEnabled: () => security.framEraseEnabled(),
   });
 
@@ -728,7 +728,7 @@ async function startServer() {
 
   // The newest published version of each program, behind a switch of Server Admin (updateCheck.enabled, off by default: 404). It asks GitHub; nothing else leaves the server.
   registerUpdateRoutes(app, { authenticate, requireAdmin, enabled: () => security.updateCheckEnabled(), getStatus: () => getEcosystemStatus(), config: () => (loadServerConfig() as { updateCheck?: UpdateCheckSettings }).updateCheck,
-    manifestKeysFile: () => (loadServerConfig() as { updateManifest?: { trustedKeysFile?: string } }).updateManifest?.trustedKeysFile, requireAsymmetricSignature: () => security.productionRequireAsymmetricSignature() });
+    manifestKeysFile: () => security.manifestTrustedKeysFile(), requireAsymmetricSignature: () => security.productionRequireAsymmetricSignature() });
 
   // The proof asked before applying, taking up, going back, installing or pruning from Studio: a recent sign-in with the password and a one-time code (maintenance.requireReauth / requireTotp, on by default; src/updateGuard.ts).
   const applyGuard = updateGuard({
