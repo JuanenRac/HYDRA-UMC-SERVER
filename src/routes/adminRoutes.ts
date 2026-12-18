@@ -14,6 +14,7 @@ import fs from "fs";
 import { WebSocket } from "ws";
 import { SecurityConfig, SecurityConfigError } from "../securityConfig";
 import type { AuditLog } from "../auditLog";
+import type { GuardRefusal } from "../updateGuard";
 import { jwtKeyStore } from "../jwtKeys";
 import { listUsers, createUser, updateUser, deleteUser, isUserRole, type UserRole } from "../users";
 
@@ -31,6 +32,8 @@ export interface AdminRouteDeps {
   saveServerConfig: (config: any) => void;
   /** The access options an administrator can change from the control app (AI relay, host information, TLS). */
   security: SecurityConfig;
+  /** What stops this request from turning on the flash with a signed update manifest (src/updateGuard.ts manifestFlashRefusal); null: the recent sign-in is there. */
+  manifestFlashProof: (req: any) => GuardRefusal | null;
   /** The audit record: a change of the job dispatcher options (delivery of its stop requests, replanning) is written to it. */
   audit?: Pick<AuditLog, "record">;
   /** Forgets the phones an account registered for notifications (the account was deleted, renamed or got a new password). */
@@ -146,6 +149,15 @@ export function registerAdminRoutes(app: express.Express, deps: AdminRouteDeps):
 
   app.put("/api/admin/server-config", authenticate, requireAdmin, (req, res) => {
     const { port } = req.body || {};
+    // Turning on the flash with a signed update manifest is refused without a recent sign-in with the password and a one-time code, whatever program asks. It goes before
+    // anything is saved, so a refused request changes nothing. Turning it off, and sending it on while it is already on, ask for nothing.
+    if (req.body?.updateManifest?.flashEnabled === true && !security.manifestFlashEnabled()) {
+      const refusal = deps.manifestFlashProof(req);
+      if (refusal) {
+        audit?.record({ type: "update-guard", outcome: "refused", userId: (req as any).user?.id, username: (req as any).user?.username, ip: req.ip, detail: { code: refusal.code, route: "/api/admin/server-config" } });
+        return res.status(refusal.status).json({ error: refusal.error, code: refusal.code });
+      }
+    }
     if (port !== undefined && port !== null) {
       const portNum = Number(port);
       if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {

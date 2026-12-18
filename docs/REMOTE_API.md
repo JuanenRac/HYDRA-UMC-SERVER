@@ -1045,7 +1045,9 @@ turning it off needs nothing.
 Administrator only. `GET /api/admin/server-config` carries `updateManifest: { flashEnabled: { value: <bool>, source: env|config|default }, trustedKeysFile: { configured: <bool> } }`: whether
 the flash of `POST /api/hardware/canota/flash` accepts the header `X-Hydra-Update-Manifest` (off by default) and whether a list of trusted keys is set; the path of that list never
 leaves the server and is written in `data/server-config.json` only. `PUT /api/admin/server-config` takes `{updateManifest: {flashEnabled: true, confirm: true}}`: turning it on needs
-`confirm: true` (`400` otherwise, and `400` for a `flashEnabled` or `confirm` that is not a boolean or an `updateManifest` that is not an object) and the answer carries
+`confirm: true` (`400` otherwise, and `400` for a `flashEnabled` or `confirm` that is not a boolean or an `updateManifest` that is not an object) and, before that, a sign-in of the
+same account with its password and a one-time code made within `maintenance.reauthSeconds` (`403` with `code` `REAUTH_REQUIRED`, `SECOND_FACTOR_REQUIRED` or
+`SECOND_FACTOR_NOT_SET_UP` otherwise, and nothing of the request is saved; `maintenance.requireReauth` and `requireTotp` do not lower this proof). The answer carries
 `warnings: [manifest_flash_on]`; turning it off needs nothing. `HYDRA_UMC_MANIFEST_FLASH` (only `1` is on) wins and answers `409` to any change. Every change is written to the server log with
 the account that made it. A caller that is not an administrator gets `403`.
 
