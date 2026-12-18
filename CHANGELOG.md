@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.3.8] - Firmware flash vouched for by a signed manifest, SDK 0.8.0.1 and a better covered camera
+
 - **A firmware flash can be vouched for by a signed update manifest, off by default:** `POST /api/hardware/canota/flash` accepts the header `X-Hydra-Update-Manifest` (the manifest as base64 JSON) while `updateManifest.flashEnabled` of the server configuration is on. The manifest must carry a valid Ed25519 signature of a trusted key, name its `target` and `min_bootloader`, and describe the image by its SHA-256; those two signed fields are then the ones passed to the flashing service. Any doubt refuses before anything is sent: the switch off (`403`), an unreadable header (`400`), no usable key list (`503`), a missing, wrong or altered signature (`403`), a missing target or minimum bootloader (`403`), another image (`403`), or a target or minimum bootloader in the query that differs from the signed one (`400`). A bootloader that is too old is refused by the flashing service and the flash ends as `502`. `tests/manifestFlash.test.ts` covers each refusal.
 
 - **The `semver` library of the lock file is raised to 7.8.6:** a patch release of a transitive dependency that fixes a regular-expression denial of service in its range parser; only `package-lock.json` changes.
