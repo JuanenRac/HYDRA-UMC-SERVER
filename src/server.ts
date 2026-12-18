@@ -76,6 +76,8 @@ import { registerDeviceRoutes } from "./routes/deviceRoutes";
 import { registerUpdateRoutes } from "./routes/updateRoutes";
 import { anyRobotMovingOf, robotMotionOf } from "./atcReset";
 import { registerMaintenanceRoutes } from "./routes/maintenanceRoutes";
+import { registerOperatorPinRoutes } from "./routes/operatorPinRoutes";
+import { OperatorPin, operatorPinSettings } from "./operatorPin";
 import { Maintenance, maintenanceSettings } from "./maintenance";
 import { registerSelfUpdateRoutes } from "./routes/selfUpdateRoutes";
 import { SelfUpdate, installedReader, selfUpdateSettings, type SelfUpdateFile } from "./selfUpdate";
@@ -424,8 +426,8 @@ async function startServer() {
     env: securityEnvFrom(process.env),
     load: loadServerConfig,
     save: (file) => {
-      const { aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, updateManifest, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges } = file;
-      saveServerConfig({ ...loadServerConfig(), aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, updateManifest, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges });
+      const { aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, updateManifest, operatorPin, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges } = file;
+      saveServerConfig({ ...loadServerConfig(), aiAccess, infoAuth, tls, ble, mqtt, voice, mavlink, robots, connections, health, ecosystemHealth, nodeHealth, twinRelay, infoTickets, deviceTokens, updateCheck, discovery, maintenance, atc, updateManifest, operatorPin, detectionHef, auth, presence, bridgeGateway, push, trustedNetworks, rul, safety, jobDispatcher, camera, install, websocket, logging, rateLimits, bridges });
     },
     bridgeSigningStatus: () => bridgeSettingsSigner.status(BRIDGE_NAMES),
     writeDetectionHefSettings: (value, file) => { const written = writeDetectionHefSettings(dataPath, value, file); industrialLog(`[SECURITY] DETECTION-HEF settings file written: ${written}`); },
@@ -739,6 +741,19 @@ async function startServer() {
 
   // Install, go back and prune the releases of the programs installed here, behind a switch of Server Admin (maintenance.enabled, off by default: 404).
   registerMaintenanceRoutes(app, { authenticate, requireAdmin, guard: applyGuard, enabled: () => security.maintenanceEnabled(), audit, maintenance: new Maintenance({ settings: () => maintenanceSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance, dataPath) }) });
+
+  // The order that resets the operator PIN of the display, behind a switch of Server Admin (operatorPin.enabled, off by default: 404). It needs an administrator, a recent sign-in with the password and a
+  // one-time code, and a code typed now; the order is signed with a key of this server and left in a folder for the Jetson, which only carries it (src/operatorPin.ts).
+  const operatorPinGuard = updateGuard({
+    settings: () => ({ ...updateGuardSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance), requireReauth: true, requireTotp: true }),
+    accountOf: (req) => effectiveId(req.user), secondFactorOn: (id) => totpStore().enabled(id),
+    refused: (req, refusal) => audit?.record({ type: "update-guard", outcome: "refused", userId: req.user?.id, username: req.user?.username, ip: req.ip, detail: { code: refusal.code, route: String(req.path ?? "").slice(0, 60) } }),
+  });
+  registerOperatorPinRoutes(app, {
+    authenticate, requireAdmin, guard: operatorPinGuard, enabled: () => security.operatorPinEnabled(), audit,
+    accountOf: (req) => effectiveId(req.user), totp: totpStore(),
+    pin: new OperatorPin({ settings: () => operatorPinSettings(security.operatorPinFile(), dataPath) }),
+  });
 
   // Update the programs of this machine from Studio, step by step: the newest signed release of each (the look is updateCheck.enabled, applying is maintenance.enabled; both off by default: 404).
   // The package is checked by the family's own check and installed by the deploy tool above, which keeps the earlier release, restarts only that program and goes back when it does not hold.

@@ -3477,6 +3477,91 @@
             "$ref": "#/components/schemas/DocsCorpus"
           }
         }
+      },
+      "OperatorPinStatus": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "keyConfigured",
+          "pending",
+          "last"
+        ],
+        "description": "Whether the order to reset the operator PIN of the display is switched on, whether the server holds the key that signs it, the order waiting for the display (null when none) and the last result the display reported (null when none). `result` is applied, bad_mac, replay, write_failed, disabled or bad_order.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "keyConfigured": {
+            "type": "boolean"
+          },
+          "pending": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "counter",
+              "orderedAt"
+            ],
+            "properties": {
+              "counter": {
+                "type": "integer"
+              },
+              "orderedAt": {
+                "type": "string"
+              }
+            }
+          },
+          "last": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "required": [
+              "counter",
+              "result",
+              "at"
+            ],
+            "properties": {
+              "counter": {
+                "type": "integer"
+              },
+              "result": {
+                "enum": [
+                  "applied",
+                  "bad_mac",
+                  "replay",
+                  "write_failed",
+                  "disabled",
+                  "bad_order"
+                ]
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "OperatorPinOrderAccepted": {
+        "type": "object",
+        "required": [
+          "ordered",
+          "counter",
+          "orderedAt"
+        ],
+        "description": "The order to reset the operator PIN was signed and is waiting for the display, which asks for it on its own schedule; `counter` identifies it in the status.",
+        "properties": {
+          "ordered": {
+            "type": "boolean"
+          },
+          "counter": {
+            "type": "integer"
+          },
+          "orderedAt": {
+            "type": "string"
+          }
+        }
       }
     }
   },
@@ -4772,6 +4857,147 @@
             }
           }
         ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limited": true
+      }
+    },
+    "/api/admin/operator-pin": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "GET /api/admin/operator-pin",
+        "description": "Requires a signed-in account with the admin role.",
+        "x-access": "admin",
+        "responses": {
+          "200": {
+            "description": "Success. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPinStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-rate-limited": true
+      }
+    },
+    "/api/admin/operator-pin/reset": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "POST /api/admin/operator-pin/reset",
+        "description": "Requires a signed-in account with the admin role.",
+        "x-access": "admin",
+        "responses": {
+          "202": {
+            "description": "Accepted. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatorPinOrderAccepted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Signed in but not allowed. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict with the current state. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. The body is documented in docs/REMOTE_API.md.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "code",
+                  "confirm"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []

@@ -297,6 +297,16 @@ export interface UpdateManifestFile {
   trustedKeysFile?: string;
 }
 
+/** The order that resets the operator PIN of the display (src/operatorPin.ts, POST /api/admin/operator-pin/reset). */
+export interface OperatorPinFile {
+  /** Whether the routes answer (default: no; they then answer 404 and nothing is signed). */
+  enabled?: boolean;
+  /** The file with the 32-byte key that signs the order, as 64 hexadecimal digits. Read from the file only: GET /api/admin/server-config tells whether it is set, never where it is. */
+  keyFile?: string;
+  /** The folder the order is left in for the Jetson and the result is read from (default: data/pin-order). */
+  spoolDir?: string;
+}
+
 /** What GET /api/hydra-info tells a client that is not signed in. */
 export interface DiscoveryFile {
   /** Whether the answer lists the addresses of this server on the local network (default: no; it then carries no address). */
@@ -476,6 +486,7 @@ export interface SecurityFile {
   maintenance?: MaintenanceFile;
   atc?: AtcFile;
   updateManifest?: UpdateManifestFile;
+  operatorPin?: OperatorPinFile;
   detectionHef?: DetectionHefFile;
   auth?: AuthFile;
   presence?: PresenceFile;
@@ -527,6 +538,7 @@ export interface SecurityEnv {
   maintenance?: string;
   atcReset?: string;
   manifestFlash?: string;
+  operatorPin?: string;
   jwtAlgorithm?: string;
   jwtAcceptHs256?: string;
   /** HYDRA_UMC_SERVICE_IDENTITY: "1" on, "0" off, as written. */
@@ -592,6 +604,7 @@ export function securityEnvFrom(env: NodeJS.ProcessEnv): SecurityEnv {
     maintenance: env.HYDRA_UMC_MAINTENANCE,
     atcReset: env.HYDRA_UMC_ATC_RESET,
     manifestFlash: env.HYDRA_UMC_MANIFEST_FLASH,
+    operatorPin: env.HYDRA_UMC_OPERATOR_PIN,
     jwtAlgorithm: env.HYDRA_UMC_JWT_ALGORITHM,
     jwtAcceptHs256: env.HYDRA_UMC_JWT_ACCEPT_HS256,
     serviceIdentity: env.HYDRA_UMC_SERVICE_IDENTITY,
@@ -817,6 +830,13 @@ export function resolveAtcReset(env: string | undefined, file: SecurityFile): { 
 export function resolveManifestFlash(env: string | undefined, file: SecurityFile): { value: boolean; source: Source } {
   if (isSet(env)) return { value: env.trim() === "1", source: "env" };
   if (typeof file.updateManifest?.flashEnabled === "boolean") return { value: file.updateManifest.flashEnabled, source: "config" };
+  return { value: false, source: "default" };
+}
+
+/** The order that resets the operator PIN of the display: only the exact word "1" in the environment switches it on; the default is off. */
+export function resolveOperatorPin(env: string | undefined, file: SecurityFile): { value: boolean; source: Source } {
+  if (isSet(env)) return { value: env.trim() === "1", source: "env" };
+  if (typeof file.operatorPin?.enabled === "boolean") return { value: file.operatorPin.enabled, source: "config" };
   return { value: false, source: "default" };
 }
 
@@ -1227,6 +1247,8 @@ export interface SecuritySnapshot {
   atc: { resetEnabled: { value: boolean; source: Source } };
   /** `trustedKeysFile.configured` tells whether a list of trusted keys is set; where it is never leaves the server. */
   updateManifest: { flashEnabled: { value: boolean; source: Source }; trustedKeysFile: { configured: boolean } };
+  /** `keyFile.configured` tells whether the key that signs the order is set; where it is never leaves the server. */
+  operatorPin: { enabled: { value: boolean; source: Source }; keyFile: { configured: boolean } };
   detectionHef: { acceptLoadedReports: { value: boolean; source: Source } };
   /** How the sign-in tokens are signed; the overlap of a rotation is edited in the configuration file. */
   auth: { jwtAlgorithm: { value: JwtAlgorithm; source: Source }; acceptHs256: { value: boolean; source: Source }; keyOverlapSeconds: number; serviceIdentity: { enabled: { value: boolean; source: Source } } };
@@ -1486,6 +1508,16 @@ export class SecurityConfig {
     return this.file.updateManifest?.trustedKeysFile;
   }
 
+  /** Whether the order that resets the operator PIN of the display is offered (off unless an administrator or the environment turned it on). */
+  operatorPinEnabled(): boolean {
+    return resolveOperatorPin(this.options.env.operatorPin, this.file).value;
+  }
+
+  /** The block of the order that resets the operator PIN, as the configuration file holds it (the key file and the folder are read from the file only). */
+  operatorPinFile(): OperatorPinFile | undefined {
+    return this.file.operatorPin;
+  }
+
   /** Whether the maintenance routes answer (off unless an administrator turned it on). */
   maintenanceEnabled(): boolean {
     return resolveMaintenance(this.options.env.maintenance, this.file).value;
@@ -1743,6 +1775,10 @@ export class SecurityConfig {
       updateManifest: {
         flashEnabled: resolveManifestFlash(this.options.env.manifestFlash, this.file),
         trustedKeysFile: { configured: typeof this.file.updateManifest?.trustedKeysFile === "string" && this.file.updateManifest.trustedKeysFile.trim() !== "" },
+      },
+      operatorPin: {
+        enabled: resolveOperatorPin(this.options.env.operatorPin, this.file),
+        keyFile: { configured: typeof this.file.operatorPin?.keyFile === "string" && this.file.operatorPin.keyFile.trim() !== "" },
       },
       detectionHef: { acceptLoadedReports: resolveDetectionHefReports(this.file) },
       auth: { jwtAlgorithm: resolveJwtAlgorithm(this.options.env.jwtAlgorithm, this.file), acceptHs256: resolveJwtAcceptHs256(this.options.env.jwtAcceptHs256, this.file), keyOverlapSeconds: resolveKeyOverlapSeconds(this.file), serviceIdentity: { enabled: resolveServiceIdentity(this.options.env.serviceIdentity, this.file) } },
@@ -2221,6 +2257,24 @@ export class SecurityConfig {
         merged.flashEnabled = manifestPatch.flashEnabled;
       }
       next.updateManifest = merged;
+    }
+
+    if (patch.operatorPin !== undefined) {
+      const pinPatch = patch.operatorPin;
+      if (typeof pinPatch !== "object" || pinPatch === null || Array.isArray(pinPatch)) throw new SecurityConfigError(400, "operatorPin must be an object");
+      if (pinPatch.confirm !== undefined && typeof pinPatch.confirm !== "boolean") throw new SecurityConfigError(400, "operatorPin.confirm must be true or false");
+      const merged: OperatorPinFile = { ...(next.operatorPin ?? {}) };
+      if (pinPatch.enabled !== undefined) {
+        if (typeof pinPatch.enabled !== "boolean") throw new SecurityConfigError(400, "operatorPin.enabled must be true or false");
+        if (resolveOperatorPin(this.options.env.operatorPin, this.file).source === "env") throw lockedBy("HYDRA_UMC_OPERATOR_PIN");
+        // Offering the order lets an administrator with a one-time code make the display forget its operator PIN, so turning it on needs the confirmation. Turning it off needs nothing.
+        if (pinPatch.enabled === true && resolveOperatorPin(this.options.env.operatorPin, this.file).value !== true) {
+          if (pinPatch.confirm !== true) throw new SecurityConfigError(400, "Turning on the order that resets the operator PIN needs confirm: true");
+          warnings.push("operator_pin_on");
+        }
+        merged.enabled = pinPatch.enabled;
+      }
+      next.operatorPin = merged;
     }
 
     if (patch.detectionHef !== undefined) {
@@ -2788,6 +2842,9 @@ export class SecurityConfig {
     }
     if (patch.updateManifest?.flashEnabled !== undefined) {
       log(`[SECURITY] ${actor} turned the firmware flash with a signed update manifest (POST /api/hardware/canota/flash) ${snapshot.updateManifest.flashEnabled.value ? "on (a flash may now be vouched for by a manifest signed with a trusted key)" : "off"}.`);
+    }
+    if (patch.operatorPin?.enabled !== undefined) {
+      log(`[SECURITY] ${actor} turned the order that resets the operator PIN of the display (POST /api/admin/operator-pin/reset) ${snapshot.operatorPin.enabled.value ? "on (an administrator with a recent sign-in and a one-time code can now make the display forget its PIN)" : "off"}.`);
     }
     if (patch.detectionHef?.acceptLoadedReports !== undefined) {
       log(`[SECURITY] ${actor} turned the reports of loaded models of DETECTION-HEF ${snapshot.detectionHef.acceptLoadedReports.value ? "on" : "off"}.`);
