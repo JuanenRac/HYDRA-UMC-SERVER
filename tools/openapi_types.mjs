@@ -85,6 +85,8 @@ export const RESPONSES = {
   "POST /api/admin/update-bundle/upload": ref("UpdateBundleStatus"),
   "POST /api/admin/update-bundle/install": ref("UpdateBundleStatus"),
   "GET /api/docs/search": ref("DocsAnswer"),
+  "GET /api/admin/operator-pin": ref("OperatorPinStatus"),
+  "POST /api/admin/operator-pin/reset": ref("OperatorPinOrderAccepted"),
   "GET /api/app-updates": ref("AppUpdateList"),
   "GET /api/admin/app-updates": ref("AppUpdateAdminStatus"),
   "POST /api/admin/app-updates/upload": ref("AppUpdateAdminStatus"),
@@ -208,6 +210,7 @@ export const REQUESTS = {
   "POST /api/admin/fleet-update/apply": { required: ["confirm"], fields: { services: { type: "array", items: str, maxItems: 60 }, confirm: { type: "boolean", enum: [true] }, planId: { type: "string", pattern: "^[0-9a-f]{32}$" }, code: { type: "string", pattern: "^[0-9]{6}$" } } },
   "POST /api/admin/fleet-update/resume": { required: ["service", "confirm"], fields: { service: str, confirm: { type: "boolean", enum: [true] }, rollback: bool, planId: { type: "string", pattern: "^[0-9a-f]{32}$" }, code: { type: "string", pattern: "^[0-9]{6}$" } } },
   "POST /api/admin/maintenance/prune": { required: ["component", "confirm"], fields: { component: str, keep: num, confirm: bool } },
+  "POST /api/admin/operator-pin/reset": { required: ["code", "confirm"], fields: { code: str, confirm: { type: "boolean", enum: [true] } } },
   "POST /api/admin/device-tokens": { required: ["name", "username", "confirm"], fields: { name: str, username: str, ttlDays: num, confirm: bool } },
   "POST /api/logout": { required: [], fields: { refreshToken: str } },
   "POST /api/users": { required: ["username", "password"], fields: { username: str, password: str, role: str } },
@@ -294,6 +297,9 @@ export const EXTRA_STATUSES = {
   "POST /api/admin/maintenance/install": [400, 404, 409, 502],
   "POST /api/admin/maintenance/rollback": [400, 404, 409, 502],
   "POST /api/admin/maintenance/prune": [400, 404, 409, 502],
+  // 404 while operatorPin.enabled is off (as if the routes did not exist); 409 when the key that signs the order is not set up, an order already waits or the counter is used up; 403 is also the missing proof of a recent sign-in or a wrong one-time code.
+  "GET /api/admin/operator-pin": [404],
+  "POST /api/admin/operator-pin/reset": [404, 409],
   // 404 while push.enabled is off (as if the route did not exist).
   "POST /api/push/devices": [404],
   "DELETE /api/push/devices/{token}": [404],

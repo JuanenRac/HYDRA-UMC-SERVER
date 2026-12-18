@@ -3476,6 +3476,91 @@
           "$ref": "#/components/schemas/DocsCorpus"
         }
       }
+    },
+    "OperatorPinStatus": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "keyConfigured",
+        "pending",
+        "last"
+      ],
+      "description": "Whether the order to reset the operator PIN of the display is switched on, whether the server holds the key that signs it, the order waiting for the display (null when none) and the last result the display reported (null when none). `result` is applied, bad_mac, replay, write_failed, disabled or bad_order.",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "keyConfigured": {
+          "type": "boolean"
+        },
+        "pending": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "counter",
+            "orderedAt"
+          ],
+          "properties": {
+            "counter": {
+              "type": "integer"
+            },
+            "orderedAt": {
+              "type": "string"
+            }
+          }
+        },
+        "last": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "counter",
+            "result",
+            "at"
+          ],
+          "properties": {
+            "counter": {
+              "type": "integer"
+            },
+            "result": {
+              "enum": [
+                "applied",
+                "bad_mac",
+                "replay",
+                "write_failed",
+                "disabled",
+                "bad_order"
+              ]
+            },
+            "at": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "OperatorPinOrderAccepted": {
+      "type": "object",
+      "required": [
+        "ordered",
+        "counter",
+        "orderedAt"
+      ],
+      "description": "The order to reset the operator PIN was signed and is waiting for the display, which asks for it on its own schedule; `counter` identifies it in the status.",
+      "properties": {
+        "ordered": {
+          "type": "boolean"
+        },
+        "counter": {
+          "type": "integer"
+        },
+        "orderedAt": {
+          "type": "string"
+        }
+      }
     }
   }
 }
