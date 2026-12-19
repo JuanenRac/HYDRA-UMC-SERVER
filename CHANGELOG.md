@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.3.9] - Recent sign-in for the signed flash and the operator PIN reset from the server
+
 - The README figures state the current number of automated tests.
 
 - **Turning on the flash with a signed update manifest needs a recent sign-in:** `PUT /api/admin/server-config` with `updateManifest.flashEnabled: true` now answers `403` (`REAUTH_REQUIRED`, `SECOND_FACTOR_REQUIRED` or `SECOND_FACTOR_NOT_SET_UP`) unless the same account has just signed in with its password and a one-time code, whatever program asks. `confirm: true` is still needed, a refused request saves nothing, turning it off asks for nothing and the switches of the updates do not lower this proof. An older app that does not sign in again cannot turn it on.
