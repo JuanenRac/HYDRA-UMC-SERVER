@@ -2,7 +2,7 @@
  * What a production server accepts as its signing secret and as the first administrator's password.
  * A deployment template carries example values (`SET_LOCALLY_TO_A_LONG_RANDOM_VALUE`) so that nobody has to guess the variable names; a server that accepted them
  * as they stand would let anybody who has read the template forge an administrator's token or sign in with the example password.
- * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+ * Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
  */
 
 /** Words that only appear in an example value, a placeholder or a published default. */

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- The name and e-mail of the author are now in the file headers.
+
 ## [0.8.3.9] - Recent sign-in for the signed flash and the operator PIN reset from the server
 
 - The README figures state the current number of automated tests.

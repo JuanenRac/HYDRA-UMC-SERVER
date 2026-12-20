@@ -3,7 +3,7 @@
  * open to everybody on the LAN. A signed-in client asks for a ticket (POST /api/camera/ticket) and puts it in the picture's address (`?ticket=...`): the ticket says who asked
  * and until when (five minutes), it is signed with a key derived from the server's own secret, and it opens nothing else.
  * The pictures demand it by default; an installation opts out with HYDRA_UMC_CAMERA_AUTH=open so that a client that does not ask for tickets yet keeps working until it does.
- * Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
+ * Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>. GPL-3.0-or-later.
  */
 import crypto from "node:crypto";
 
