@@ -1,3 +1,5 @@
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RUL_CONFIG_CLOSED, isRulRequest, isWriteToModel, registerLocalAiRoutes, registerRulConfigRoute, rulBodyError, rulConfigAnswer, rulSettings } from "../src/routes/localAiRoutes.ts";

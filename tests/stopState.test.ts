@@ -1,3 +1,5 @@
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
 // The one stop state for the apps: the physical stop together with the global stop. Read only, off unless the watch is switched on, and a silent bridge is never read as a released stop.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
