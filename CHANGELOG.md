@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.4.0] - Plain-digit environment numbers and limit tests
 
 ### Fixed
 
