@@ -6,6 +6,7 @@
 
 - The name and e-mail of the author are now in the file headers.
 - Two tests of the file with the replanning options of the job dispatcher.
+- 22 tests of the limits of the table move (exact limits, text and NaN input, the order of the checks) and of the list of addresses the server advertises (link-local range, family, sort, limit).
 
 ## [0.8.3.9] - Recent sign-in for the signed flash and the operator PIN reset from the server
 
