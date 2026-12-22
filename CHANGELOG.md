@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **Two more test files carry the author header:** `tests/containerBench.test.ts` and `tests/portsRegistry.test.ts` now start with the name and e-mail of the author, as the other tests do.
+
 - The name and e-mail of the author are now in the file headers.
 - Two tests of the file with the replanning options of the job dispatcher.
 - 22 tests of the limits of the table move (exact limits, text and NaN input, the order of the checks) and of the list of addresses the server advertises (link-local range, family, sort, limit).
