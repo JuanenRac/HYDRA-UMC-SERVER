@@ -16,6 +16,7 @@
 // the collector asks for.
 import { bearerHeader, resolveToken, type Env } from "./upstreamAuth";
 import { identityHeader } from "./serviceIdentity";
+import { plainNumber } from "./plainNumber.js";
 
 export const COLLECTOR_URL_VARIABLE = "HYDRA_UMC_TELEMETRY_COLLECTOR_URL";
 export const COLLECTOR_TOKEN_VARIABLES = ["HYDRA_UMC_TELEMETRY_COLLECTOR_TOKEN"] as const;
@@ -43,7 +44,7 @@ export interface ProducerOptions {
 
 /** The interval from the environment, clamped; the default when it is missing or not a number. */
 export function intervalFrom(env: Env = process.env): number {
-  const raw = Number((env[INTERVAL_VARIABLE] ?? "").trim());
+  const raw = plainNumber(env[INTERVAL_VARIABLE]);
   if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_INTERVAL_MS;
   return Math.min(Math.max(Math.round(raw), MIN_INTERVAL_MS), MAX_INTERVAL_MS);
 }

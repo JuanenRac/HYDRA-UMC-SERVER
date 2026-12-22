@@ -10,6 +10,8 @@
 // and says so on the console.
 // =============================================================================
 
+import { plainWhole } from "./plainNumber.js";
+
 export type ListenPortSource = "specific" | "PORT" | "config" | "default";
 
 export interface ResolvedListenPort {
@@ -22,7 +24,7 @@ export const SERVER_PORT_VARIABLE = "HYDRA_UMC_SERVER_PORT";
 
 function parseListenPort(raw: string | undefined): number | undefined {
   if (raw === undefined || raw.trim() === "") return undefined;
-  const value = Number(raw);
+  const value = plainWhole(raw);
   return Number.isInteger(value) && value > 0 && value < 65536 ? value : undefined;
 }
 

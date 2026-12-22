@@ -4,17 +4,18 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 import fs from "node:fs";
+import { plainWhole } from "./plainNumber.js";
 
 /** How many rotated files to keep next to the live log; 1 keeps only `<file>.1`, as before. */
 export function resolveLogKeep(raw: string | undefined): number {
-  const parsed = Number.parseInt(String(raw ?? "").trim(), 10);
+  const parsed = plainWhole(raw);
   if (!Number.isFinite(parsed) || parsed < 1) return 1;
   return Math.min(parsed, 50);
 }
 
 /** Size, in bytes, at which the live log is rotated; unset or invalid keeps 10 MB. */
 export function resolveLogMaxBytes(raw: string | undefined): number {
-  const parsed = Number.parseInt(String(raw ?? "").trim(), 10);
+  const parsed = plainWhole(raw);
   if (!Number.isFinite(parsed) || parsed < 64 * 1024) return 10 * 1024 * 1024;
   return parsed;
 }

@@ -13,6 +13,7 @@ import fs from "node:fs";
 import path from "node:path";
 import nodeCrypto from "node:crypto";
 import { redactJson } from "./redaction";
+import { plainNumber } from "./plainNumber.js";
 
 export const AUDIT_FILE = "audit.jsonl";
 const ROTATED_PREFIX = "audit-";
@@ -52,7 +53,7 @@ function hashOf(entry: Omit<AuditEntry, "hash">): string {
 /** Reads the audit option from the environment: on unless HYDRA_UMC_AUDIT is off. */
 export function auditOptionsFromEnv(env: NodeJS.ProcessEnv): AuditOptions {
   const number = (name: string, fallback: number) => {
-    const value = Number(env[name]);
+    const value = plainNumber(env[name]);
     return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
   };
   return {
