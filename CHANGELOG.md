@@ -2,11 +2,18 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- The numbers read from the environment for the listen port, the log rotation, the telemetry interval, the trajectory guard limits, the audit log limits and the retention of the ingest records are plain ASCII digits. `Number()` and `parseInt()` also took `0x50`, `1e3`, `+80` and `10abc`; those now keep the default (or the next source of the port). Tests in `tests/plainNumber.test.ts`.
+
 ### Changed
+
+- **Two more test files carry the author header:** `tests/containerBench.test.ts` and `tests/portsRegistry.test.ts` now start with the name and e-mail of the author, as the other tests do.
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
 - The name and e-mail of the author are now in the file headers.
 - Two tests of the file with the replanning options of the job dispatcher.
+- 22 tests of the limits of the table move (exact limits, text and NaN input, the order of the checks) and of the list of addresses the server advertises (link-local range, family, sort, limit).
 
 ## [0.8.3.9] - Recent sign-in for the signed flash and the operator PIN reset from the server
 

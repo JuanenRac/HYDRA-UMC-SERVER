@@ -3,6 +3,8 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
+
+import { plainNumber } from "./plainNumber.js";
 // The check of a recorded trajectory before it is played and while it is played, off unless the environment switches it on.
 //
 // Before: the trajectory must start where the robot is (within a tolerance), every value must be finite and every joint inside the range any robot of the
@@ -35,7 +37,7 @@ const DEFAULTS = { startTolerance: 5, maxJointStep: 45, maxPositionStep: 100 } a
 
 const positive = (raw: string | undefined, fallback: number): number => {
   if (raw === undefined || raw.trim() === "") return fallback;
-  const value = Number(raw);
+  const value = plainNumber(raw);
   return Number.isFinite(value) && value > 0 ? value : fallback;
 };
 
