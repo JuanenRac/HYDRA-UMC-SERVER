@@ -4,6 +4,7 @@
 
 ### Changed
 
+- The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
 - The name and e-mail of the author are now in the file headers.
 - Two tests of the file with the replanning options of the job dispatcher.
 
