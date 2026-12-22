@@ -15,6 +15,7 @@ import path from "node:path";
 import { ChainedLog, DEFAULT_RETENTION, type Retention } from "./ingestLog";
 import { identityKey } from "./serviceIdentity";
 import { AnomalyFeed } from "./anomalyFeed";
+import { plainNumber } from "./plainNumber.js";
 
 export type Env = Record<string, string | undefined>;
 
@@ -32,7 +33,7 @@ export function switchOn(name: string, env: Env = process.env): boolean {
 
 export function retentionFromEnv(prefix: string, env: Env = process.env): Retention {
   const num = (value: string | undefined, fallback: number) => {
-    const n = Number((value ?? "").trim());
+    const n = plainNumber(value);
     return value !== undefined && value.trim() !== "" && Number.isFinite(n) && n >= 0 ? Math.floor(n) : fallback;
   };
   return { maxAgeDays: num(env[`${prefix}_RETENTION_DAYS`], DEFAULT_RETENTION.maxAgeDays), maxRecords: num(env[`${prefix}_RETENTION_RECORDS`], DEFAULT_RETENTION.maxRecords) };
