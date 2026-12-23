@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- The screenshots of the README are taken again from the current interface, with made-up data.
+
 ## [0.8.4.0] - Plain-digit environment numbers and limit tests
 
 ### Fixed
