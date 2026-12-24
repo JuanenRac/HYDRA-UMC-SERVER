@@ -18,20 +18,31 @@ const SECRET_KEY_NAMES = [
   "private_key", "privatekey", "private-key",
   "credential", "credentials",
   "ssh_key", "sshkey",
+  "auth_key", "auth-key", "authkey", "access_key", "access-key", "accesskey",
+  // the same words in the languages of the ecosystem
+  "contraseña", "contrasena", "passwort", "kennwort", "senha", "palavra-passe", "palavra_passe",
+  "mot de passe", "mot_de_passe", "motdepasse", "パスワード", "密码", "密碼",
 ];
 const KEYS = SECRET_KEY_NAMES.join("|");
+// A secret-named key: one of the words anywhere in the name, or a short word that only counts as a whole part of
+// the name ("clave", "psk", and "pass" after a prefix: "wifi_pass", never "PASS: test" or "enclave").
+const KEY =
+  "(?:[A-Za-z0-9_-]*(?:" + KEYS + ")[A-Za-z0-9_-]*" +
+  "|(?:[A-Za-z0-9_-]*[_-])?(?:clave|psk)(?:[_-][A-Za-z0-9_-]*)?" +
+  "|[A-Za-z0-9_-]*[_-]pass(?:[_-][A-Za-z0-9_-]*)?)";
 
 const KEY_VALUE_RE = new RegExp(
-  "(?<![A-Za-z0-9_-])(?<key>[A-Za-z0-9_-]*(?:" + KEYS + ")[A-Za-z0-9_-]*\\s*[:=]\\s*)" +
-  "(?:(?<quote>[\"'])[^\\r\\n]*?\\k<quote>|\\S+)",
+  "(?<![A-Za-z0-9_-])(?<key>(?<name>" + KEY + ")(?<sep>\\s*(?::=|[:=])\\s*))" +
+  "(?:(?<quote>[\"'])[^\\r\\n]*?\\k<quote>|(?<value>\\S+))",
   "gi",
 );
 const JSON_KEY_VALUE_RE = new RegExp(
-  "(?<key>\"[A-Za-z0-9_-]*(?:" + KEYS + ")[A-Za-z0-9_-]*\"\\s*:\\s*)" +
+  "(?<key>\"" + KEY + "\"\\s*:\\s*)" +
   "(?:\"(?:[^\"\\\\]|\\\\.)*\"|-?\\d+(?:\\.\\d+)?|true|false|null)",
   "gi",
 );
-const BEARER_RE = /\bBearer\s+\S+/gi;
+// Not the closing quote of `"Bearer " + token`, nor a `{token}`, `$TOKEN`, `%s` or `<token>` placeholder.
+const BEARER_RE = /\bBearer\s+(?!["'](?:\s|[+,)\]};.%]|$))(?![{$<+%])\S+/gim;
 const URL_CREDENTIALS_RE =
   /(?<![A-Za-z0-9+.-])(?<scheme>[A-Za-z][A-Za-z0-9+.-]{0,39}:\/\/)(?<user>[^\s:/@]{1,256}):(?<password>[^\s@]{1,1024})@/g;
 const PEM_BLOCK_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
@@ -43,10 +54,53 @@ const TOKEN_SHAPES: RegExp[] = [
   /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g,
   /\bxox[abprs]-[A-Za-z0-9-]{10,}/g,
   /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/g,
+  /\bAIza[A-Za-z0-9_-]{30,}/g, // Google API key
+  /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}/g, // Stripe
+  /\bglpat-[A-Za-z0-9_-]{20,}/g, // GitLab
+  /\bhf_[A-Za-z0-9]{30,}/g, // HuggingFace
+  /[0-9]{8,10}:AA[A-Za-z0-9_-]{30,}/g, // Telegram bot token
 ];
+// Commands whose secret is the argument of a short flag, only next to the name of the command; a $VARIABLE or a
+// placeholder is not a secret.
+const ARGUMENT = "(?:\"(?![$<{])[^\"\\r\\n]*\"|'(?![$<{])[^'\\r\\n]*'|(?![$<{])[^\\s\"']+)";
+const COMMAND_SECRET_RES: RegExp[] = [
+  new RegExp("(?<head>\\bsshpass[ \\t]+-p[ \\t]*)" + ARGUMENT, "g"),
+  new RegExp("(?<head>\\bmosquitto_(?:pub|sub|rr)\\b[^\\r\\n]{0,512}?[ \\t]-P[ \\t]+)" + ARGUMENT, "g"),
+  /(?<head>\bcurl\b[^\r\n]{0,512}?[ \t](?:-u|--user)[ \t]+["']?[^\s:"']{1,256}:)(?![$<{])[^\s"']+/g,
+];
+// `?key=VALUE` in an address.
+const QUERY_SECRET_RE = /(?<head>[?&](?:key|apikey|api_key|sig|auth|pass|pwd)=)[^&\s"'#{}$<>[]{6,}/gi;
+// "the password is Xy12345": the value needs a digit, so "the password is wrong" stays readable.
+const PROSE_SECRET_RE =
+  /(?<head>\b(?:password|passphrase|token|secret|api key|contraseña|clave|passwort|senha|mot de passe)[ \t]+(?:is|es|ist|est|é|è)[ \t]+)(?=[^\s,;]{0,64}[0-9])[^\s,;]{6,}/gi;
+
+// Source code is not a secret: what an unquoted value after a secret-named key has to look like to be left alone.
+const CALL_RE = /^(?<callee>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)(?<open>\((?:\)|["'A-Za-z_]|$)|\[["'A-Za-z_])/;
+const TYPE_NAME_RE = /^(?:str|bytes|int|bool|float|string|String|Optional\[\w+\])[,)\]:]*$/;
+const REFERENCE_RE = /^(?<ref>[A-Za-z_]+(?:\.[A-Za-z_]+)*)[,);:]*$/;
+const NAME_LITERAL_RE = /^(?:[A-Z][A-Z0-9_]*|[a-z_-]+|[\w./~-]*\.[a-z]{1,5}|[rwab+]{0,3}|utf-?8|)$/;
+const LITERAL_RE = /"([^"\r\n]*)"|'([^'\r\n]*)'/g;
+const MAX_EXPRESSION = 200;
+
+/** True when the unquoted `value` of `name<sep>value` is an expression of a program and not the secret. */
+function isSourceCode(name: string, sep: string, value: string, rest: string): boolean {
+  if (value.startsWith("=") || ["None", "True", "False", "null", "nil", "undefined"].includes(value.replace(/[,);:]+$/, ""))) return true;
+  if (sep.trim() === ":" && TYPE_NAME_RE.test(value)) return true;
+  const spaced = /^\s/.test(sep);
+  const ref = REFERENCE_RE.exec(value)?.groups?.ref;
+  if (ref !== undefined) {
+    if (ref === name.slice(name.lastIndexOf(".") + 1)) return true;
+    if (spaced && /[_.]/.test(ref) && SECRET_KEY_NAMES.some((word) => ref.toLowerCase().includes(word))) return true;
+  }
+  const call = CALL_RE.exec(value)?.groups;
+  if (!call || !(spaced || call.callee.includes(".") || call.open === "()")) return false;
+  // an unclosed bracket on the line is a password with a bracket, not a call
+  if (!(value.endsWith("(") && rest === value) && !rest.includes(call.open.startsWith("(") ? ")" : "]")) return false;
+  return Array.from(rest.matchAll(LITERAL_RE)).every((m) => NAME_LITERAL_RE.test((m[1] ?? "") + (m[2] ?? "")));
+}
 const BASIC_AUTH_RE = /\b((?:proxy-)?authorization\s*[:=]\s*)basic\s+[A-Za-z0-9+/=]{6,}/gi;
 const FLAG_VALUE_RE = new RegExp(
-  "(?<flag>(?<![A-Za-z0-9_-])--?[A-Za-z0-9_-]*(?:" + KEYS + ")s?[A-Za-z0-9_-]*)" +
+  "(?<flag>(?<![A-Za-z0-9_-])--?" + KEY + ")" +
   "(?<sep>[ \\t]+)(?!-)(?<value>\\S+)",
   "gi",
 );
@@ -55,7 +109,7 @@ const COOKIE_RE = /(?<header>\b(?:Set-)?Cookie\s*:\s*)[^\r\n]+/gi;
 const URL_TOKEN_USERINFO_RE =
   /(?<![A-Za-z0-9+.-])(?<scheme>[A-Za-z][A-Za-z0-9+.-]{0,39}:\/\/)(?<token>[^\s:/@]{16,1024})@/g;
 const SECRET_KEY_PATTERN_SRC =
-  "(?<![A-Za-z0-9_-])\"?[A-Za-z0-9_-]*(?:" + KEYS + ")[A-Za-z0-9_-]*\"?\\s*[:=]\\s*";
+  "(?<![A-Za-z0-9_-])\"?" + KEY + "\"?\\s*[:=]\\s*";
 
 function redactNestedStructuredValues(text: string): string {
   const pattern = new RegExp(SECRET_KEY_PATTERN_SRC, "gi");
@@ -107,6 +161,9 @@ export function redactSecrets(text: string): string {
   result = result.replace(BASIC_BARE_RE, `Basic ${REDACTED}`);
   result = result.replace(COOKIE_RE, (...a) => `${(a[a.length - 1] as Record<string, string>).header}${REDACTED}`);
   for (const shape of TOKEN_SHAPES) result = result.replace(shape, REDACTED);
+  for (const pattern of [...COMMAND_SECRET_RES, QUERY_SECRET_RE, PROSE_SECRET_RE]) {
+    result = result.replace(pattern, (...a) => `${(a[a.length - 1] as Record<string, string>).head}${REDACTED}`);
+  }
   result = result.replace(URL_TOKEN_USERINFO_RE, (...a) => `${(a[a.length - 1] as Record<string, string>).scheme}${REDACTED}@`);
   result = result.replace(URL_CREDENTIALS_RE, (...a) => {
     const g = a[a.length - 1] as Record<string, string>;
@@ -114,7 +171,16 @@ export function redactSecrets(text: string): string {
   });
   result = redactNestedStructuredValues(result);
   result = result.replace(JSON_KEY_VALUE_RE, (...a) => `${(a[a.length - 1] as Record<string, string>).key}${REDACTED}`);
-  result = result.replace(KEY_VALUE_RE, (...a) => `${(a[a.length - 1] as Record<string, string>).key}${REDACTED}`);
+  result = result.replace(KEY_VALUE_RE, (...a) => {
+    const g = a[a.length - 1] as Record<string, string | undefined>;
+    const [match, offset, whole] = [a[0] as string, a[a.length - 3] as number, a[a.length - 2] as string];
+    if (g.value !== undefined) {
+      const start = offset + match.length - g.value.length;
+      const rest = whole.slice(start, start + MAX_EXPRESSION).split("\n", 1)[0];
+      if (isSourceCode(g.name as string, g.sep as string, g.value, rest)) return match;
+    }
+    return `${g.key}${REDACTED}`;
+  });
   result = result.replace(FLAG_VALUE_RE, (...a) => {
     const g = a[a.length - 1] as Record<string, string>;
     return `${g.flag}${g.sep}${REDACTED}`;

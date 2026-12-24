@@ -22,3 +22,8 @@ test("lines vectors shared by every implementation", async (t) => {
     await t.test(c.name, () => assert.deepEqual(redactLines(c.input), c.expected));
   }
 });
+test("token shapes given in parts, shared by every implementation", async (t) => {
+  for (const c of vectors.split) {
+    await t.test(c.name, () => assert.equal(redactSecrets(c.parts.join("")), c.expected));
+  }
+});
