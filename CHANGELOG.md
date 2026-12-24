@@ -6,6 +6,11 @@
 
 - The screenshots of the README are taken again from the current interface, with made-up data.
 
+### Fixed
+
+- **The secret redaction covers more formats:** `-P` of `mosquitto_pub`/`sub`, `sshpass -p`, `curl -u user:password`, passwords named in other languages, `wpa_psk`, `wifi_pass`, `auth_key`, `access_key`, `?key=` in an address, "the password is ..." and the keys of Google, Stripe, GitLab, HuggingFace and Telegram.
+- **The secret redaction leaves source code readable:** `token = open(path)`, `self.token = token`, a type annotation, a comparison and `"Bearer " + token` are no longer altered.
+
 ## [0.8.4.0] - Plain-digit environment numbers and limit tests
 
 ### Fixed
