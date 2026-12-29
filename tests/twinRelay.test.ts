@@ -2,6 +2,7 @@
 // GPL-3.0-or-later - see LICENSE
 import assert from "node:assert/strict";
 import http from "node:http";
+import { connect as connectTcp } from "node:net";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { WebSocket, WebSocketServer } from "ws";
@@ -239,5 +240,20 @@ test("the real endpoint serves /ws and /api/twin/ws on one listener and turns ot
     server.closeAllConnections?.();
     process.chdir(originalCwd);
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
+});
+
+test("a bad frame from a client that is being refused does not stop the process", async () => {
+  const relay = await relayServer({ twinWsUrl: "", verify: good });
+  try {
+    const { port } = new URL(relay.url);
+    const socket = connectTcp(Number(port), "127.0.0.1");
+    const closed = new Promise<void>((resolve) => socket.on("close", () => resolve()));
+    socket.on("error", () => { /* the server drops it */ });
+    socket.once("data", () => socket.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0])));
+    socket.write(`GET /api/twin/ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${Buffer.alloc(16).toString("base64")}\r\n\r\n`);
+    await closed; // an unhandled "error" event would have failed the test run before this
+  } finally {
+    relay.close();
   }
 });

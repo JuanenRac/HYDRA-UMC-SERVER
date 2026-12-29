@@ -59,6 +59,8 @@ function refuse(ws: WebSocket, code: number, message: string) {
 
 /** Serves one panel connection that was opened on TWIN_RELAY_PATH. */
 export function handleTwinRelay(ws: WebSocket, req: IncomingMessage, deps: TwinRelayDeps): void {
+  // First of all: a refused client is still connected for a moment, and a bad frame from it emits "error".
+  ws.on("error", () => { /* the "close" that follows releases the session */ });
   const token = wsTokenFromSubprotocol(req.headers["sec-websocket-protocol"]);
   if (!token) {
     authFailuresTotal.inc({ reason: "ws_no_token" });
