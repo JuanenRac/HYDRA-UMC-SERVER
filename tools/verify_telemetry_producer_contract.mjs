@@ -133,7 +133,8 @@ async function jog(port, authorization, amount) {
   const answer = await request(port, "/api/robot/1/command", {
     method: "POST",
     headers: authorization,
-    body: JSON.stringify({ command: "jog", params: { axis: "x", amount } }),
+    // the fixture is a Parol6: the server cannot solve its joints, so the jog brings them
+    body: JSON.stringify({ command: "jog", params: { axis: "x", amount, joints: { j1: 0, j2: 0, j3: 0, j4: 0, j5: 0, j6: 0 } } }),
   });
   assert.equal(answer.response.status, 200, JSON.stringify(answer.body));
 }

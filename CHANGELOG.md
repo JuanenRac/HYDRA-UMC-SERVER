@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A jog without joints no longer poses a model with the formula of another arm:** for a model with kinematics of its own it is refused (`warnings`, `field: "jog"`) and nothing moves. For a generic arm it is also refused when the point is out of reach, a joint would leave its range or one joint would swing more than 20 degrees.
+- **HOME stores where the tool really is** (`src/data/homePositions.json`, computed with the kinematics of each model), not 0, 0, 0, so a client that adds its step to the stored position no longer swings the arm. A relative step back toward the range is accepted when the home pose of a large arm is already beyond the absolute limit.
+- **A WebSocket frame that breaks the protocol can no longer end the server,** also before signing in.
+- **A save that fails during playback is logged** instead of ending the server.
+- **A change of speed reaches a running playback,** including the slow-down when the operator is lost.
+- **The MQTT bridge ignores retained and repeated commands,** which would move a robot again at every reconnection.
+- **`production` (signed firmware), `ingest` and `orchestrator` set in Server Admin are saved** and survive a restart.
+
 - **Sample data:** the tests and examples use invented names and addresses.
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
 

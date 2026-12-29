@@ -177,10 +177,17 @@ export function createPlayback(deps: PlaybackDeps) {
     // Scales the same direction as STUDIO's own baseVelocity (higher
     // speed% = shorter interval = faster playback) without attempting
     // its real acceleration curve - a fixed per-point interval only.
-    const speed = Number(robot.playbackState?.speed) || 100;
-    const intervalMs = Math.max(50, PLAYBACK_BASE_INTERVAL_MS * (100 / speed));
+    const intervalFor = (percent: unknown) => Math.max(50, PLAYBACK_BASE_INTERVAL_MS * (100 / (Number(percent) || 100)));
+    let intervalMs = intervalFor(robot.playbackState?.speed);
 
-    const timer = setInterval(() => {
+    // A save that fails (disk full, card turned read-only) is logged; an unhandled rejection would end the server.
+    const saveProgress = () => {
+      void Promise.resolve(queueSettingsWrite(getSettings())).catch((error) => {
+        console.error(`[PLAYBACK] the progress of robot ${robotId} could not be saved: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    };
+
+    const tick = () => {
       const r = findRobotById(robotId);
       const cId = findControllerIdForRobot(robotId);
       if (!r || !cId) {
@@ -191,6 +198,14 @@ export function createPlayback(deps: PlaybackDeps) {
       const pb = r.playbackState || {};
       if (!pb.isPlaying || pb.requestStop) {
         stopServerPlayback(robotId);
+        return;
+      }
+      // The speed can change while playing (the speed command, the loss of the operator): the pace follows it.
+      const wanted = intervalFor(pb.speed);
+      if (wanted !== intervalMs) {
+        intervalMs = wanted;
+        clearInterval(playbackTimers.get(robotId));
+        startTimer();
         return;
       }
       if (pb.isPaused || pb.requestPause) return; // keep the timer alive, just don't advance this tick
@@ -205,7 +220,7 @@ export function createPlayback(deps: PlaybackDeps) {
           // command (which would also re-resolve intervalMs from a
           // possibly-stale speed% for no reason).
           r.playbackState = { ...pb, activeStep: 0 };
-          queueSettingsWrite(getSettings());
+          saveProgress();
           broadcastRobotDelta([{ controllerId: cId, robotId, patch: { playbackState: r.playbackState } }], getSettings());
           return;
         }
@@ -214,7 +229,7 @@ export function createPlayback(deps: PlaybackDeps) {
         // isFinished comment) and here, so the engine is an equally real
         // source of that same natural-completion signal.
         r.playbackState = { ...pb, isPlaying: false, playing: false, isFinished: true, finished: true, activeStep: -1 };
-        queueSettingsWrite(getSettings());
+        saveProgress();
         broadcastRobotDelta([{ controllerId: cId, robotId, patch: { playbackState: r.playbackState } }], getSettings());
         stopServerPlayback(robotId);
         emitPush("job-finished", { robotName: typeof r.name === "string" ? r.name : undefined });
@@ -234,7 +249,7 @@ export function createPlayback(deps: PlaybackDeps) {
         if (!verdict.ok) {
           recordGuardAbort(robotId, verdict);
           r.playbackState = { ...pb, isPlaying: false, playing: false, activeStep: -1 };
-          queueSettingsWrite(getSettings());
+          saveProgress();
           broadcastRobotDelta([{ controllerId: cId, robotId, patch: { playbackState: r.playbackState } }], getSettings());
           stopServerPlayback(robotId);
           return;
@@ -297,11 +312,19 @@ export function createPlayback(deps: PlaybackDeps) {
       };
       patch.playbackState = r.playbackState;
 
-      queueSettingsWrite(getSettings());
+      saveProgress();
       broadcastRobotDelta([{ controllerId: cId, robotId, patch }], getSettings());
-    }, intervalMs);
+    };
 
-    playbackTimers.set(robotId, timer);
+    // Only the timer on record plays: one replaced or stopped from inside its own tick does nothing more.
+    function startTimer() {
+      const own: ReturnType<typeof setInterval> = setInterval(() => {
+        if (playbackTimers.get(robotId) === own) tick();
+        else clearInterval(own);
+      }, intervalMs);
+      playbackTimers.set(robotId, own);
+    }
+    startTimer();
   }
 
 

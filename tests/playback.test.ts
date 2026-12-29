@@ -261,3 +261,46 @@ test("the history of a reservation keeps the last twenty entries, newest last, w
   playback.appendReservationHistory(own, "expired", "u", "n");
   assert.equal(own.reservationHistory.length, 1, "a damaged history starts again");
 });
+
+test("a change of speed while playing changes the pace of the points", () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  try {
+    const r = robot({ recordedPoints: Array.from({ length: 20 }, (_, i) => ({ j1: i, j2: 0, j3: 0 })) });
+    const { playback } = build([r]);
+    playback.startServerPlayback(1);
+    mock.timers.tick(600);
+    assert.equal(r.playbackState.activeStep, 1);
+    r.playbackState.speed = 25;
+    mock.timers.tick(600); // this tick notices the new speed and moves nothing
+    for (let i = 0; i < 3; i++) mock.timers.tick(600);
+    assert.equal(r.playbackState.activeStep, 1, "at a quarter of the speed a point takes four times as long");
+    mock.timers.tick(600);
+    assert.equal(r.playbackState.activeStep, 2);
+    playback.stopServerPlayback(1);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test("a save that fails during playback is logged and ends nothing", async () => {
+  mock.timers.enable({ apis: ["setInterval"] });
+  const logged = mock.method(console, "error", () => undefined);
+  try {
+    const r = robot();
+    const playback = createPlayback({
+      getSettings: () => ({ controllers: [{ id: "c1", robots: [r] }] }),
+      queueSettingsWrite: async () => { throw new Error("ENOSPC"); },
+      broadcastRobotDelta: () => undefined,
+    });
+    playback.startServerPlayback(1);
+    mock.timers.tick(600);
+    mock.timers.reset();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(r.playbackState.activeStep, 1);
+    assert.match(String(logged.mock.calls[0]?.arguments[0]), /could not be saved: ENOSPC/);
+    playback.stopServerPlayback(1);
+  } finally {
+    logged.mock.restore();
+    mock.timers.reset();
+  }
+});

@@ -46,7 +46,7 @@ test("a mark is forgotten after an hour without a command and the table is bound
 // ---- through the route -------------------------------------------------------------------------------------------------------------------
 
 function routes() {
-  const settings: any = { controllers: [{ id: "c1", robots: [{ id: 1, name: "A", model: "Parol6 (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: {} }] }] };
+  const settings: any = { controllers: [{ id: "c1", robots: [{ id: 1, name: "A", model: "Generic (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: {} }] }] };
   const posts: Record<string, any> = {};
   const app: any = { post(route: string, ...h: unknown[]) { posts[route] = h[h.length - 1]; }, get() {}, put() {} };
   registerCommandRoutes(app, {

@@ -10,6 +10,7 @@ import test, { after, before, mock } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import { connect as connectTcp } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import jwt from "jsonwebtoken";
@@ -508,4 +509,15 @@ test("the heartbeat drops a socket that never answered, closes a revoked session
     wss.close();
     server.close();
   }
+});
+
+test("a broken frame from a connection that is being refused closes that socket and nothing else", async () => {
+  await withEndpoint({}, async ({ port }) => {
+    const socket = connectTcp(port, "127.0.0.1");
+    const closed = new Promise<void>((resolve) => socket.on("close", () => resolve()));
+    socket.on("error", () => { /* the server drops it */ });
+    socket.once("data", () => socket.write(Buffer.from([0xff, 0x80, 0, 0, 0, 0])));
+    socket.write(`GET /ws HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${Buffer.alloc(16).toString("base64")}\r\n\r\n`);
+    await closed; // an unhandled "error" event would have failed the test run before this
+  });
 });

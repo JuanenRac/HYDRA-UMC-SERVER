@@ -71,6 +71,8 @@ client of the network. Give the account the role you want the bridge to have: an
 `mqtt`. If the commands account is not complete the bridge starts with the state only and says so in the
 log.
 
+A command is published without the retain flag: a retained or repeated (`DUP`) message is ignored and answered with `stale-command`, because the broker would deliver it again at every reconnection.
+
 Accepted commands: `stop`, `play`, `pause`, `jog`, `reset`, `jogStep`, `reset3D`, `tool`, `valve`, `pump`,
 `speed`, `trajectory`, `vision`, `table`. The edits of a robot's data (`points`, `loop`, `model`, `role`,
 `combine`, `joints`, `xyTableConfig`) and any other word are refused with `unknown-command` before the

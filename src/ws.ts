@@ -218,6 +218,9 @@ export function attachWebSocketServer(
   });
 
   wss.on("connection", (ws, req) => {
+    // Before anything may refuse the connection: a frame that breaks the protocol makes `ws` emit "error", and an
+    // error nobody listens for ends the whole process. The socket is closed by the library by itself.
+    ws.on("error", () => wsClients.delete(ws));
     if ((req.url || "").split("?")[0] === TWIN_RELAY_PATH) {
       handleTwinRelay(ws, req, { twinWsUrl: typeof deps.twinWsUrl === "function" ? deps.twinWsUrl() : deps.twinWsUrl ?? "", verifySession: verifyWsSession });
       return;

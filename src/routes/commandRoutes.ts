@@ -9,14 +9,14 @@
 // variable.
 import express from "express";
 import { requireAdmin } from "../auth";
-import { calculateJoints } from "../kinematics";
+import { solveJoints } from "../kinematics";
 import { robotCommandsTotal } from "../metrics";
 import { ambiguousRobotBody } from "../robotIds";
 import { claimConflict, readControllerId, type ClaimConflict } from "../claimPolicy";
 import type { JogArming, SafetyLimits } from "../safetyLimits";
 import type { AuditLog } from "../auditLog";
 import { JogSequence, parseSequence } from "../jogSequence";
-import { homeFor, jointOutOfRange, resolveHome } from "../modelHome";
+import { excessiveJointStep, homeFor, homePositionFor, jointOutOfRange, resolveHome } from "../modelHome";
 import { ifMatchAgrees, robotRevision } from "../serverPolicy";
 import { unknownToolLogLine } from "../urtcTools";
 import { applyTableMove, planTableMove, type TablePlan } from "../tableCommand";
@@ -669,16 +669,34 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
               // step at a time. The joints a client sends are held to the range of the joints of the model (the
               // same check as the reset), and a move of the XY table is checked as a whole like the table command.
               let jogRefusal: string | null = null;
+              let solvedJoints: ReturnType<typeof solveJoints> = null;
               if (typeof params?.axis === "string" && ROBOT_AXES.has(params.axis) && validAmount) {
                 const jogTarget = params.target || "robot";
                 const finiteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
                 if (jogTarget === "robot") {
                   const endsAt = isAbsolute ? params.amount : (finiteNumber(robot.pos?.[params.axis]) ? robot.pos[params.axis] : 0) + params.amount;
-                  if (Math.abs(endsAt) > jogLimits.maxAbsolute) {
+                  // A relative step back toward the range is let through: the home pose of a large arm is already outside it.
+                  const comingBack = !isAbsolute && finiteNumber(robot.pos?.[params.axis]) && Math.abs(endsAt) < Math.abs(robot.pos[params.axis]);
+                  if (Math.abs(endsAt) > jogLimits.maxAbsolute && !comingBack) {
                     jogRefusal = `the jog would end at ${params.axis} ${endsAt}, outside +-${jogLimits.maxAbsolute} for this model - not applied`;
                   } else if (params.joints && typeof params.joints === "object" && JOINT_KEYS.every((k) => finiteNumber(params.joints[k]))) {
                     const outside = jointOutOfRange(params.joints, homeFor(robot.model).limits);
                     if (outside) jogRefusal = `the joints sent have ${outside} outside the range of this model - not applied`;
+                  } else if (homeFor(robot.model).listed) {
+                    // The server only has the inverse kinematics of the generic two-link arm: its joints would pose
+                    // any other model somewhere else, so a jog for one of them has to bring its own joints.
+                    jogRefusal = "the server has no inverse kinematics for this model: send the joints with the jog - not applied";
+                  } else {
+                    const solved = solveJoints({ ...robot.pos, [params.axis]: endsAt });
+                    if (!solved) {
+                      jogRefusal = `the arm cannot reach ${params.axis} ${endsAt} - not applied`;
+                    } else {
+                      const outside = jointOutOfRange(solved, homeFor(robot.model).limits);
+                      const jump = excessiveJointStep(robot.joints, solved);
+                      if (outside) jogRefusal = `the jog needs ${outside} outside the range of this model - not applied`;
+                      else if (jump) jogRefusal = `the jog would swing ${jump.joint} ${jump.degrees.toFixed(0)} degrees at once - not applied`;
+                      else solvedJoints = solved;
+                    }
                   }
                 } else if (jogTarget === "xytable" && robot.hasXYTable && robot.xyTable && (params.axis === "x" || params.axis === "y")) {
                   const plan = planTableMove(robot, { x: params.axis === "x" ? params.amount : 0, y: params.axis === "y" ? params.amount : 0, mode: isAbsolute ? "absolute" : "relative" }, jogLimits);
@@ -709,10 +727,10 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
                   // joint name, before being trusted; anything else (a
                   // client that doesn't send it, or sends something
                   // malformed) falls through
-                  // to calculateJoints() exactly like before this existed.
+                  // to the joints the server solved above (generic arm only).
                   const j = params?.joints;
                   const hasValidJoints = j && typeof j === "object" && JOINT_KEYS.every((k) => typeof j[k] === "number" && Number.isFinite(j[k]));
-                  robot.joints = hasValidJoints ? { j1: j.j1, j2: j.j2, j3: j.j3, j4: j.j4, j5: j.j5, j6: j.j6 } : calculateJoints(robot.pos);
+                  robot.joints = hasValidJoints ? { j1: j.j1, j2: j.j2, j3: j.j3, j4: j.j4, j5: j.j5, j6: j.j6 } : solvedJoints!;
                   patch = { pos: robot.pos, joints: robot.joints };
                 } else if (target === "xytable" && robot.hasXYTable && robot.xyTable) {
                   const axis = params.axis === "x" ? "x" : (params.axis === "y" ? "y" : null);
@@ -773,7 +791,8 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
                 // The joints are the home pose of THIS robot's model (src/modelHome.ts), already checked against
                 // the range of its joints before anything was changed (see the check before the loop): the
                 // generic formula is no longer used here.
-                robot.pos = { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0, tx: robot.pos?.tx, ty: robot.pos?.ty, trz: robot.pos?.trz };
+                // pos is where the tool really is in that pose: the clients add their jog step to it.
+                robot.pos = { ...homePositionFor(robot.model), tx: robot.pos?.tx, ty: robot.pos?.ty, trz: robot.pos?.trz };
                 robot.joints = { ...(homeByRobot.get(robot.id) as object) };
                 patch = { pos: robot.pos, joints: robot.joints };
               } else if (robot.hasXYTable && robot.xyTable) {

@@ -6,7 +6,8 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { registerCommandRoutes } from "../src/routes/commandRoutes.ts";
 import { JogArming, defaultSafetyConfig } from "../src/safetyLimits.ts";
-import { GENERIC_HOME, homeFor, jointOutOfRange, resolveHome } from "../src/modelHome.ts";
+import { GENERIC_HOME, homeFor, jointOutOfRange, homePositionFor, resolveHome } from "../src/modelHome.ts";
+import { genericPosition, solveJoints } from "../src/kinematics.ts";
 
 type Handler = (req: any, res: any) => Promise<unknown>;
 const ALICE = { id: "alice-id", username: "alice", role: "operator" };
@@ -111,7 +112,9 @@ test("a reset goes to the home pose of the model of the robot, not to the generi
   const t = setup();
   assert.equal((await t.call("1", { command: "reset" })).status, 200);
   assert.deepEqual(t.robot(1).joints, { j1: 0, j2: -25, j3: 20, j4: 0, j5: 0, j6: 0 });
-  assert.equal(t.robot(1).pos.x, 0);
+  // pos is where the tool is in that pose, not the origin: a client that adds its step to it stays where it was.
+  assert.equal(t.robot(1).pos.x, homePositionFor("Parol6 (6-DOF)").x);
+  assert.ok(t.robot(1).pos.x > 100);
   assert.equal((await t.call("2", { command: "reset", params: { target: "robot" } })).status, 200);
   assert.deepEqual(t.robot(2).joints, GENERIC_HOME);
   assert.equal((await t.call("3", { command: "reset" })).status, 200);
@@ -166,4 +169,37 @@ test("a numbered reset is ordered with the jog: an older number is refused, a ne
   // a stop sent later than the reset makes an older reset stale
   assert.equal((await t.call("1", { command: "stop", seq: 9 })).status, 200);
   assert.equal((await t.call("1", { command: "reset", seq: 8 })).status, 409);
+});
+
+test("every listed model has a home position, and the generic one is where the generic arm is", () => {
+  const table = JSON.parse(fs.readFileSync(new URL("../src/data/homePositions.json", import.meta.url), "utf-8")).models;
+  const models = JSON.parse(fs.readFileSync(new URL("../src/data/kinematicData.json", import.meta.url), "utf-8")).models;
+  assert.deepEqual(Object.keys(table).sort(), Object.keys(models).sort());
+  const generic = homePositionFor("Made Up Arm");
+  const back = solveJoints(generic)!;
+  for (const name of ["j1", "j2", "j3", "j4", "j5", "j6"] as const) assert.ok(Math.abs(back[name] - GENERIC_HOME[name]) < 0.01, name);
+  assert.ok(Math.abs(genericPosition(GENERIC_HOME).x - generic.x) < 0.001);
+});
+
+test("a jog without joints moves nothing on a model the server cannot solve", async () => {
+  const t = setup();
+  await t.call("1", { command: "reset" });
+  const before = JSON.stringify(t.robot(1));
+  const answer = await t.call("1", { command: "jog", params: { axis: "x", amount: 10 } });
+  assert.equal(answer.json.warnings?.[0]?.field, "jog");
+  assert.equal(JSON.stringify(t.robot(1)), before);
+});
+
+test("a jog of the generic arm is refused when the point is out of reach or a joint would swing", async () => {
+  const t = setup();
+  await t.call("2", { command: "reset" });
+  const before = JSON.stringify(t.robot(2));
+  const far = await t.call("2", { command: "jog", params: { axis: "x", amount: 900, absolute: true } });
+  assert.match(far.json.warnings?.[0]?.message, /cannot reach/);
+  const swing = await t.call("2", { command: "jog", params: { axis: "x", amount: 100, absolute: true } });
+  assert.match(swing.json.warnings?.[0]?.message, /swing/);
+  assert.equal(JSON.stringify(t.robot(2)), before);
+  const small = await t.call("2", { command: "jog", params: { axis: "x", amount: -10 } });
+  assert.equal(small.json.warnings, undefined);
+  assert.ok(Math.abs(genericPosition(t.robot(2).joints).x - t.robot(2).pos.x) < 0.5);
 });
