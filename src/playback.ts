@@ -205,7 +205,7 @@ export function createPlayback(deps: PlaybackDeps) {
       if (wanted !== intervalMs) {
         intervalMs = wanted;
         clearInterval(playbackTimers.get(robotId));
-        playbackTimers.set(robotId, setInterval(tick, intervalMs));
+        startTimer();
         return;
       }
       if (pb.isPaused || pb.requestPause) return; // keep the timer alive, just don't advance this tick
@@ -316,7 +316,15 @@ export function createPlayback(deps: PlaybackDeps) {
       broadcastRobotDelta([{ controllerId: cId, robotId, patch }], getSettings());
     };
 
-    playbackTimers.set(robotId, setInterval(tick, intervalMs));
+    // Only the timer on record plays: one replaced or stopped from inside its own tick does nothing more.
+    function startTimer() {
+      const own: ReturnType<typeof setInterval> = setInterval(() => {
+        if (playbackTimers.get(robotId) === own) tick();
+        else clearInterval(own);
+      }, intervalMs);
+      playbackTimers.set(robotId, own);
+    }
+    startTimer();
   }
 
 

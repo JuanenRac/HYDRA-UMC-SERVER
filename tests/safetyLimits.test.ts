@@ -114,6 +114,9 @@ test("claim policy: same account on another controller is refused, a claim witho
   assert.equal(readControllerId(undefined, "x".repeat(65)), null);
 });
 
+// A Parol6 jog brings its own joints: the server cannot solve them.
+const ZERO = { j1: 0, j2: 0, j3: 0, j4: 0, j5: 0, j6: 0 };
+
 function world(armRequired = false) {
   const settings: any = { controllers: [{ id: "c1", robots: [
     { id: 1, name: "A", model: "Parol6 (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: {} },
@@ -155,18 +158,18 @@ function world(armRequired = false) {
 
 test("a jog larger than the model limit is not applied and says so; an absolute jog has its own range", async () => {
   const w = world();
-  const big = await w.command(alice, { command: "jog", params: { axis: "x", amount: 150 } });
+  const big = await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 150 } });
   assert.equal(big.status, 200);
   assert.equal(big.json.warnings[0].field, "jog");
   assert.equal(w.robot.pos.x, 0);
-  assert.equal((await w.command(alice, { command: "jog", params: { axis: "x", amount: 100 } })).json.warnings, undefined);
+  assert.equal((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 100 } })).json.warnings, undefined);
   assert.equal(w.robot.pos.x, 100);
-  assert.equal((await w.command(alice, { command: "jog", params: { axis: "y", amount: 900, absolute: true } })).json.warnings, undefined);
+  assert.equal((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "y", amount: 900, absolute: true } })).json.warnings, undefined);
   assert.equal(w.robot.pos.y, 900);
-  assert.ok((await w.command(alice, { command: "jog", params: { axis: "y", amount: 1100, absolute: true } })).json.warnings);
+  assert.ok((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "y", amount: 1100, absolute: true } })).json.warnings);
   const put = await w.putLimits({ jog: { models: { parol6: { maxAmount: 10 } } } });
   assert.equal(put.status, 200);
-  assert.ok((await w.command(alice, { command: "jog", params: { axis: "x", amount: 11 } })).json.warnings);
+  assert.ok((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 11 } })).json.warnings);
   assert.equal((await w.limits("1")).json.robot.jog.maxAmount, 10);
   assert.equal((await w.putLimits({ jog: { default: { maxAmount: 99999 } } })).status, 400);
 });
@@ -174,20 +177,20 @@ test("a jog larger than the model limit is not applied and says so; an absolute 
 test("with the arming required, a jog needs it; stop and release disarm", async () => {
   const w = world();
   await w.putLimits({ jog: { armRequired: true } });
-  const refused = await w.command(alice, { command: "jog", params: { axis: "x", amount: 5 } });
+  const refused = await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 5 } });
   assert.equal(refused.status, 403);
   assert.equal(refused.json.code, "jog-not-armed");
   assert.equal((await w.arm(alice, { armed: true })).json.armed, true);
-  assert.equal((await w.command(alice, { command: "jog", params: { axis: "x", amount: 5 } })).status, 200);
-  assert.equal((await w.command(bob, { command: "jog", params: { axis: "x", amount: 5 } })).status, 403);
+  assert.equal((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 5 } })).status, 200);
+  assert.equal((await w.command(bob, { command: "jog", params: { joints: ZERO, axis: "x", amount: 5 } })).status, 403);
   await w.command(alice, { command: "stop" });
-  assert.equal((await w.command(alice, { command: "jog", params: { axis: "x", amount: 5 } })).status, 403);
+  assert.equal((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 5 } })).status, 403);
   await w.arm(alice, { armed: true });
   await w.release(alice);
-  assert.equal((await w.command(alice, { command: "jog", params: { axis: "x", amount: 5 } })).status, 403);
+  assert.equal((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 5 } })).status, 403);
   assert.equal((await w.arm(alice, { armed: "yes" })).status, 400);
   await w.putLimits({ jog: { armRequired: false } });
-  assert.equal((await w.command(alice, { command: "jog", params: { axis: "x", amount: 5 } })).status, 200);
+  assert.equal((await w.command(alice, { command: "jog", params: { joints: ZERO, axis: "x", amount: 5 } })).status, 200);
 });
 
 test("a claim names its controller: another controller of the same account and another account are refused", async () => {

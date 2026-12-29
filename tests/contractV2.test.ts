@@ -23,10 +23,10 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "hydra-v2-"));
 function world() {
   const settings: any = { controllers: [{ id: "c1", robots: [
     {
-      id: 1, name: "A", model: "Parol6 (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: { activeStep: 0 },
+      id: 1, name: "A", model: "Generic (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: { activeStep: 0 },
       hasXYTable: true, xyTable: { pos: { x: 10, y: 20 }, tableSize: { width: 300 } },
     },
-    { id: 2, name: "B", model: "Parol6 (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: {} },
+    { id: 2, name: "B", model: "Generic (6-DOF)", pos: { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0 }, joints: {}, playbackState: {} },
   ] }] };
   const dir = tmp();
   const safety = new SafetyLimits(dir);
