@@ -118,7 +118,7 @@ subnet for a swarm of controllers.
   "product": "HYDRA-UMC STUDIO",
   "remoteApiVersion": 1,
   "appVersion": "0.0.0",
-  "hostname": "JUANEN",
+  "hostname": "SIM-PC",
   "controllerCount": 1,
   "robotCount": 8,
   "uptimeSeconds": 22,
