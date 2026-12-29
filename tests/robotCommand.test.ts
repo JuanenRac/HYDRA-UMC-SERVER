@@ -144,6 +144,8 @@ test("a client-supplied joints override must be six finite numbers or it is igno
   const t = setup();
   await t.call("3", { command: "jog", params: { axis: "x", amount: 1, joints: { j1: 1, j2: 2, j3: 3, j4: 4, j5: 5, j6: NaN } } });
   assert.notEqual(robot(t.settings, 3).joints.j1, 1);
+  // Within 20 degrees of the stored ones, the cap of one jog.
+  robot(t.settings, 3).joints = { j1: 0, j2: 0, j3: 0, j4: 0, j5: 0, j6: 0 };
   await t.call("3", { command: "jog", params: { axis: "x", amount: 1, joints: { j1: 1, j2: 2, j3: 3, j4: 4, j5: 5, j6: 6 } } });
   assert.deepEqual(robot(t.settings, 3).joints, { j1: 1, j2: 2, j3: 3, j4: 4, j5: 5, j6: 6 });
 });
