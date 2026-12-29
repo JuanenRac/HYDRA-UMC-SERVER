@@ -94,3 +94,18 @@ test("a stop is never refused for its number, valid or not", async () => {
   assert.equal((await r.send({ command: "stop", seq: "nonsense" })).status, 200);
   assert.equal((await r.send({ command: "stop" })).status, 200);
 });
+
+test("joints a client sends with a jog are held to the same cap of 20 degrees as the ones the server solves", async () => {
+  const r = routes();
+  const robot = r.settings.controllers[0].robots[0];
+  robot.model = "Parol6 (6-DOF)";
+  robot.joints = { j1: 0, j2: 0, j3: 0, j4: 0, j5: 0, j6: 0 };
+  const jog = (j1: number) => r.send({ command: "jog", params: { axis: "y", amount: 1, joints: { j1, j2: 0, j3: 0, j4: 0, j5: 0, j6: 0 } } });
+  const far = await jog(45);
+  assert.match(far.json.warnings[0].message, /would swing j1 45 degrees/);
+  assert.equal(robot.joints.j1, 0);
+  assert.equal(robot.pos.y, 0);
+  assert.equal((await jog(20)).json.warnings, undefined);
+  assert.equal(robot.joints.j1, 20);
+  assert.equal(robot.pos.y, 1);
+});

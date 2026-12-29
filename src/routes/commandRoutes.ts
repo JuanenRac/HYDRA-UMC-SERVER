@@ -681,7 +681,10 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
                     jogRefusal = `the jog would end at ${params.axis} ${endsAt}, outside +-${jogLimits.maxAbsolute} for this model - not applied`;
                   } else if (params.joints && typeof params.joints === "object" && JOINT_KEYS.every((k) => finiteNumber(params.joints[k]))) {
                     const outside = jointOutOfRange(params.joints, homeFor(robot.model).limits);
+                    // The cap of one jog holds whoever solved the joints: a client that starts from a stale pose would swing the arm.
+                    const jump = excessiveJointStep(robot.joints, params.joints);
                     if (outside) jogRefusal = `the joints sent have ${outside} outside the range of this model - not applied`;
+                    else if (jump) jogRefusal = `the joints sent would swing ${jump.joint} ${jump.degrees.toFixed(0)} degrees at once - not applied`;
                   } else if (homeFor(robot.model).listed) {
                     // The server only has the inverse kinematics of the generic two-link arm: its joints would pose
                     // any other model somewhere else, so a jog for one of them has to bring its own joints.
