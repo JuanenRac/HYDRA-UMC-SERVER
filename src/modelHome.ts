@@ -8,8 +8,9 @@
 // and HYDRA-UMC-SUITE). The HOME / RESET command of a robot goes to the pose of ITS model, never to
 // a formula that fits only the generic robot, and is refused when that pose, or one a client asks
 // for, lies outside the range of the joints.
+import homePositions from "./data/homePositions.json";
 import kinematicData from "./data/kinematicData.json";
-import type { Joints } from "./kinematics";
+import { genericPosition, type Joints, type Position } from "./kinematics";
 
 export const JOINT_NAMES = ["j1", "j2", "j3", "j4", "j5", "j6"] as const;
 type JointName = (typeof JOINT_NAMES)[number];
@@ -37,6 +38,31 @@ export function homeFor(model: unknown): ModelHome {
   if (entry) return { listed: true, joints: { ...entry.home }, limits: entry.limits };
   const limits = Object.fromEntries(JOINT_NAMES.map((j) => [j, GENERIC_RANGE])) as Record<JointName, [number, number]>;
   return { listed: false, joints: { ...GENERIC_HOME }, limits };
+}
+
+const HOME_POSITIONS = new Map<string, Position>(Object.entries(homePositions.models as Record<string, Position>).map(([name, pos]) => [key(name), pos]));
+
+/**
+ * Where the tool is in the home pose of `model`, computed with the kinematics of that model
+ * (src/data/homePositions.json, worked out with the solvers of HYDRA-UMC-STUDIO).
+ */
+export function homePositionFor(model: unknown): Position {
+  const listed = HOME_POSITIONS.get(key(model));
+  if (listed) return { ...listed };
+  const pos = genericPosition(GENERIC_HOME);
+  return Object.fromEntries(Object.entries(pos).map(([k, v]) => [k, Math.round(v * 1000) / 1000])) as unknown as Position;
+}
+
+/** The largest swing of one joint that a single jog solved by the server may ask for (the limit of HYDRA-UMC-STUDIO). */
+export const MAX_JOG_JOINT_DELTA_DEG = 20;
+
+/** The joint that would swing more than MAX_JOG_JOINT_DELTA_DEG from `from` to `to`, or null. */
+export function excessiveJointStep(from: Partial<Joints> | undefined, to: Joints): { joint: JointName; degrees: number } | null {
+  for (const joint of JOINT_NAMES) {
+    const degrees = Math.abs(to[joint] - (from?.[joint] ?? to[joint]));
+    if (degrees > MAX_JOG_JOINT_DELTA_DEG) return { joint, degrees };
+  }
+  return null;
 }
 
 /** The first joint of `joints` that is not a finite number inside its range (null when all are). */

@@ -450,3 +450,14 @@ test("an old sign-in does not turn the flash on, a recent one with a code does, 
   assert.equal((await call("PUT", "/api/admin/server-config", { updateManifest: { flashEnabled: false } })).status, 200);
   assert.equal((await call("PUT", "/api/admin/server-config", body)).status, 403, "off again: the next time it is turned on asks again");
 });
+
+test("every section of the security file is applied by the route and kept by the server when it saves", () => {
+  const read = (file: string) => fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf-8");
+  const sections = [...read("securityConfig.ts").match(/export interface SecurityFile \{([\s\S]*?)\n\}/)![1].matchAll(/^ {2}(\w+)\?:/gm)].map((m) => m[1]);
+  const kept = read("server.ts").match(/const \{ (aiAccess,[^}]*) \} = file;/)![1].split(", ");
+  const applied = read("routes/adminRoutes.ts").match(/const wantsSecurity = (.*);/)![1];
+  assert.ok(sections.includes("production") && sections.includes("ingest"));
+  assert.deepEqual(sections.filter((s) => !kept.includes(s)), [], "kept on disk");
+  // bridgeGateway is set through "bridges"
+  assert.deepEqual(sections.filter((s) => s !== "bridgeGateway" && !applied.includes(`req.body.${s} !== undefined`)), [], "applied by the route");
+});

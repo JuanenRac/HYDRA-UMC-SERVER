@@ -56,3 +56,27 @@ export function calculateJoints(pos: Partial<Position>): Joints {
     j6: Number(j6.toFixed(3))
   };
 }
+
+/** Where the two-link arm of calculateJoints() puts the tool for these joints (its forward kinematics). */
+export function genericPosition(joints: Joints): Position {
+  const rad = Math.PI / 180;
+  const theta = -joints.j2 * rad;
+  const elbow = joints.j3 * rad;
+  const reach = 160 * Math.sin(theta) + 200 * Math.sin(theta + elbow);
+  return {
+    x: reach * Math.cos(joints.j1 * rad),
+    y: reach * Math.sin(joints.j1 * rad),
+    z: 160 * Math.cos(theta) + 200 * Math.cos(theta + elbow) + 195,
+    a: joints.j4,
+    b: joints.j5 + joints.j2 - joints.j3 + 180,
+    c: joints.j6,
+  };
+}
+
+/** The joints of calculateJoints(), or null when the arm cannot reach the point (the formula would clip it in silence). */
+export function solveJoints(pos: Partial<Position>): Joints | null {
+  const joints = calculateJoints(pos);
+  const got = genericPosition(joints);
+  const missed = Math.hypot(got.x - (pos.x ?? 0), got.y - (pos.y ?? 0), got.z - (pos.z ?? 0));
+  return missed <= 0.5 ? joints : null;
+}

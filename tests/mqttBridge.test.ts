@@ -238,3 +238,14 @@ test("the account signs in once, keeps the token and signs in again after invali
   assert.equal(await account.token(), null, "a refused sign-in gives no token");
   assert.equal(await account.token(), "t3");
 });
+
+test("a retained or repeated command is not run", async () => {
+  const rig = commandRig();
+  const bridge = new MqttBridge({ settings: settings({ mode: "commands" }), getSettings: () => tree(), allowedCommands: ROBOT_COMMANDS, account: rig.account, execute: rig.execute, log: () => undefined });
+  await bridge.onMessage("hydra/swarm/robot_1/cmd/play", Buffer.from(""), { retain: true });
+  await bridge.onMessage("hydra/swarm/robot_1/cmd/play", Buffer.from(""), { dup: true });
+  assert.equal(rig.calls.length, 0);
+  assert.equal(bridge.counters.refused, 2);
+  await bridge.onMessage("hydra/swarm/robot_1/cmd/play", Buffer.from(""), { retain: false, dup: false });
+  assert.equal(rig.calls.length, 1);
+});

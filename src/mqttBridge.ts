@@ -367,7 +367,7 @@ export class MqttBridge {
       this.connected = false;
     });
     client.on("error", (error: Error) => this.options.log(`[MQTT] ${error.message}`));
-    if (commands) client.on("message", (topic: string, payload: Buffer) => void this.onMessage(topic, payload));
+    if (commands) client.on("message", (topic: string, payload: Buffer, packet?: { retain?: boolean; dup?: boolean }) => void this.onMessage(topic, payload, packet));
   }
 
   /** The state changed: publish what differs, at most once per interval. */
@@ -443,9 +443,17 @@ export class MqttBridge {
   }
 
   /** One message on a command topic. Never throws: a bad message is answered, not allowed to stop the bridge. */
-  async onMessage(topic: string, payload: Buffer): Promise<void> {
+  async onMessage(topic: string, payload: Buffer, packet?: { retain?: boolean; dup?: boolean }): Promise<void> {
     const parsed = parseCommandTopic(this.prefix, topic);
     if (!parsed) return;
+    // A retained command is delivered again at every subscription and a repeated one (QoS 1) was already handled:
+    // either would move a robot that nobody is asking to move now.
+    if (packet?.retain || packet?.dup) {
+      this.counters.refused++;
+      this.options.log(`[MQTT] ignored a ${packet.retain ? "retained" : "repeated"} command on ${topic}`);
+      this.reply(parsed, { success: false, status: 400, code: "stale-command", error: "a retained or repeated command is not run" });
+      return;
+    }
     if (!mqttCommandAllowed(parsed.command, this.options.allowedCommands)) {
       this.counters.refused++;
       this.reply(parsed, { success: false, status: 400, code: "unknown-command", error: "this command cannot be sent over MQTT" });
