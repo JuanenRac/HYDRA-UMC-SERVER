@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.8.4.2] - A spoken stop is carried out, also from outside
+
+- The README figures state the current number of automated tests.
+
 ### Added
 
 - **A spoken stop from outside under the `view` policy:** with trusted networks on and `outside: "view"`, the voice assistant now takes a general stop from outside the house and its VPN. Only a stop: any other spoken request is still refused (`403`, `remote-policy`), and the sign-in is required as before.
