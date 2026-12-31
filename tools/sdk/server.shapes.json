@@ -623,6 +623,36 @@
         },
         "confirmationValiditySeconds": {
           "type": "number"
+        },
+        "priority": {
+          "type": "string"
+        },
+        "stop": {
+          "type": "object",
+          "description": "Present when the server carried out a spoken stop itself. The text of the answer says stopped only when confirmed is true.",
+          "required": [
+            "executedBy",
+            "confirmed",
+            "stoppedCount",
+            "failedCount"
+          ],
+          "properties": {
+            "executedBy": {
+              "const": "server"
+            },
+            "confirmed": {
+              "type": "boolean"
+            },
+            "stoppedCount": {
+              "type": "integer"
+            },
+            "failedCount": {
+              "type": "integer"
+            },
+            "persisted": {
+              "type": "boolean"
+            }
+          }
         }
       }
     },
@@ -3165,6 +3195,42 @@
         },
         "verified": {
           "type": "boolean"
+        },
+        "text": {
+          "type": "string"
+        },
+        "messageCode": {
+          "type": "string"
+        },
+        "textLanguage": {
+          "type": "string"
+        },
+        "stop": {
+          "type": "object",
+          "description": "Present when the server carried out a spoken stop itself. The text of the answer says stopped only when confirmed is true.",
+          "required": [
+            "executedBy",
+            "confirmed",
+            "stoppedCount",
+            "failedCount"
+          ],
+          "properties": {
+            "executedBy": {
+              "const": "server"
+            },
+            "confirmed": {
+              "type": "boolean"
+            },
+            "stoppedCount": {
+              "type": "integer"
+            },
+            "failedCount": {
+              "type": "integer"
+            },
+            "persisted": {
+              "type": "boolean"
+            }
+          }
         }
       },
       "additionalProperties": true

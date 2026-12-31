@@ -488,7 +488,7 @@ async function startServer() {
       const staleAfterS = staleAfterFrom((loadServerConfig() as { liveness?: { staleAfterS?: unknown } }).liveness?.staleAfterS);
       const entry = livenessTracker.report(getSettings(), staleAfterS).robots.find((r) => r.robot_id === robotId);
       return entry ? { state: entry.state, ageS: entry.age_s } : undefined;
-    } });
+    }, stopAll: (user, ip) => commandRoutes.stopAll(user, ip) });
 
   // The search of the documentation of the installation (HYDRA-UMC-DOCS-QA): a read, 503 until HYDRA_UMC_DOCS_QA_URL is set.
   registerDocsRoutes(app, { authenticate, getSettings });

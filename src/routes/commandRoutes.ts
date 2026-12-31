@@ -124,7 +124,10 @@ const MAX_OUTPUT_INDEX = 7;
 const validOutputIndex = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_OUTPUT_INDEX;
 
-export function registerCommandRoutes(app: express.Express, deps: CommandRouteDeps): { runCommand: (req: any, res: any) => Promise<unknown> } {
+export function registerCommandRoutes(app: express.Express, deps: CommandRouteDeps): {
+  runCommand: (req: any, res: any) => Promise<unknown>;
+  stopAll: (user: any, ip: string | undefined) => Promise<{ success: boolean; stoppedCount: number; failedCount: number; persisted: boolean; announced?: boolean; robots: unknown[] }>;
+} {
   const {
     authenticate,
     getSettings,
@@ -177,8 +180,8 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
     })();
     return stopWrite;
   };
-  app.post("/api/stop-all", authenticate, async (req, res) => {
-    const user = (req as any).user;
+  // The global stop itself: the STOP button of every app (the route below) and a spoken stop (assistantRoutes.ts) run exactly this.
+  const stopAll = async (user: any, ip: string | undefined) => {
     const results: {
       robotId: number;
       controllerId: string;
@@ -240,13 +243,13 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       if (secondaryByAccount.size >= 256) for (const [key, entry] of secondaryByAccount) if (startedAt - entry.at >= secondaryGap) secondaryByAccount.delete(key);
       secondaryByAccount.set(accountKey, { at: startedAt, suppressed: 0 });
       industrialLog(
-        `GLOBAL STOP by ${user?.username ?? "unknown"} (${user?.role ?? "unknown"}) from ${req.ip ?? "unknown"}: ${stoppedCount}/${results.length} robot(s) stopped, ` +
+        `GLOBAL STOP by ${user?.username ?? "unknown"} (${user?.role ?? "unknown"}) from ${ip ?? "unknown"}: ${stoppedCount}/${results.length} robot(s) stopped, ` +
         `${results.reduce((n, r) => n + r.valvesOff, 0)} valve(s) and ${results.reduce((n, r) => n + r.pumpsOff, 0)} pump(s) switched off, ${reservedByOthers} reserved by another account` +
         (failedCount ? `, ${failedCount} FAILED` : "") + (repeated > 0 ? `; ${repeated} more call(s) since the last record` : ""),
       );
       emitPush("global-stop");
       audit?.record({
-        type: "stop-all", outcome: failedCount === 0 && statePersisted ? "ok" : "failed", userId: user?.id, username: user?.username, ip: req.ip,
+        type: "stop-all", outcome: failedCount === 0 && statePersisted ? "ok" : "failed", userId: user?.id, username: user?.username, ip: ip,
         detail: { stoppedCount, failedCount, reservedByOthers, ...(statePersisted ? {} : { statePersisted: false }), ...(repeated > 0 ? { repeatedCalls: repeated } : {}) },
       });
     } else if (secondary) {
@@ -275,7 +278,10 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       persisted = false;
       industrialLog(`GLOBAL STOP: the settings could not be saved (${error instanceof Error ? error.message : "unknown error"}); the stop is applied in memory and broadcast.`);
     }
-    res.json({ success: failedCount === 0, stoppedCount, failedCount, persisted, ...(announced === undefined ? {} : { announced }), robots: results });
+    return { success: failedCount === 0, stoppedCount, failedCount, persisted, ...(announced === undefined ? {} : { announced }), robots: results };
+  };
+  app.post("/api/stop-all", authenticate, async (req, res) => {
+    res.json(await stopAll((req as any).user, req.ip));
   });
 
   // RELEASE OF THE GLOBAL STOP: the retained SAFE_STOP stays on the broker until somebody says it is over. Only an administrator may say it,
@@ -1055,5 +1061,5 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       ...(warnings.length ? { warnings } : {}),
     });
   });
-  return { runCommand: (req: any, res: any) => commandHandler.run!(req, res) };
+  return { runCommand: (req: any, res: any) => commandHandler.run!(req, res), stopAll };
 }

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **A spoken stop is carried out by the server:** a stop said to the voice assistant (at once, or when it is confirmed) runs the same global stop as the STOP button, and the answer says "stopped" only when every robot confirmed it (`stop_confirmed`, otherwise `stop_unconfirmed`, in the eight languages, with a `stop` object). The voice routes stay open in read-only mode.
 - **`GET /api/settings` names the robots whose points file is damaged or cannot be read** (`pointsProblems`, present only then), also after a restart, so a client can warn that their points are not there.
 
 ### Fixed
