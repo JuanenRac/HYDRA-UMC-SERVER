@@ -481,7 +481,7 @@ async function startServer() {
     manifestFlashProof: (req) => manifestFlashRefusal(updateGuardSettings((loadServerConfig() as { maintenance?: MaintenanceFile }).maintenance), signInLedger(), effectiveId(req.user), totpStore().enabled(effectiveId(req.user))),
   });
 
-  registerSettingsRoutes(app, { authenticate, requireAdmin, loadFullSettingsFromDisk, applySettingsUpdate, getSettings });
+  registerSettingsRoutes(app, { authenticate, requireAdmin, loadFullSettingsFromDisk, applySettingsUpdate, getSettings, pointsProblems: store.pointsProblems });
 
   registerAssistantRoutes(app, { authenticate, getSettings, security, onVoiceEvent: (event) => { recordVoiceEvent(ingest().voice, event, ingestEnv(), industrialLog); }, nodeState: (node) => (switchOn(SWITCH_ANOMALY_FEED, ingestEnv()) ? ingest().anomaly.stateOfNode(node) : "off"),
     robotNews: (robotId) => {

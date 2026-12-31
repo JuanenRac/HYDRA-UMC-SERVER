@@ -41,6 +41,15 @@ export interface SettingsStore {
   queueSettingsWrite: (payload: any) => Promise<void>;
   getSettings: () => any;
   setSettings: (payload: any) => void;
+  /** The robots of `settings` whose points file could not be used: their points are not shown and were not lost silently. */
+  pointsProblems: (settings: any) => PointsProblem[];
+}
+
+export interface PointsProblem {
+  controllerId: unknown;
+  robotId: unknown;
+  /** "damaged": the file was set aside as `.corrupt-<time>`. "unreadable": it is there and cannot be read (or set aside). */
+  kind: "damaged" | "unreadable";
 }
 
 export interface SettingsStoreOptions {
@@ -191,6 +200,29 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
     if (first) industrialLog(`[STORE] The points file ${file} could not be read (${error.message}); it is left as it is until new points are recorded for that robot.`);
   }
 
+  /** A damaged file of this robot was set aside and no new points have taken its place (also after a restart). */
+  function setAside(file: string): boolean {
+    if (fs.existsSync(file)) return false;
+    const prefix = `${path.basename(file)}.corrupt-`;
+    try {
+      return fs.readdirSync(path.dirname(file)).some((name) => name.startsWith(prefix));
+    } catch {
+      return false;
+    }
+  }
+
+  function pointsProblems(settings: any): PointsProblem[] {
+    const problems: PointsProblem[] = [];
+    for (const c of Array.isArray(settings?.controllers) ? settings.controllers : []) {
+      for (const r of Array.isArray(c.robots) ? c.robots : []) {
+        const file = getPointsPath(c.id, r.id);
+        if (setAside(file)) problems.push({ controllerId: c.id, robotId: r.id, kind: "damaged" });
+        else if (unreadPoints.has(file)) problems.push({ controllerId: c.id, robotId: r.id, kind: "unreadable" });
+      }
+    }
+    return problems;
+  }
+
   // Reassembles the full in-memory settings shape (recordedPoints inline,
   // exactly as every route/broadcast in this file already expects) from
   // the split on-disk layout: data/settings.json (everything else) plus
@@ -296,9 +328,11 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
   // this write actually runs.
   function queueSettingsWrite(payload: any): Promise<void> {
     const controllers = Array.isArray(payload?.controllers) ? payload.controllers : [];
+    // `pointsProblems` is what GET /api/settings says about the files; a client that sends the tree back must not store it.
+    const { pointsProblems: _reported, ...tree } = payload ?? {};
     const coreJson = JSON.stringify(
       {
-        ...payload,
+        ...tree,
         controllers: controllers.map((c: any) => ({
           ...c,
           robots: Array.isArray(c.robots)
@@ -317,7 +351,8 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
       for (const r of Array.isArray(c.robots) ? c.robots : []) {
         if (Array.isArray(r.recordedPoints)) {
           const file = getPointsPath(c.id, r.id);
-          if (unreadPoints.has(file)) {
+          if (unreadPoints.has(file) || setAside(file)) {
+            // An empty list written here would hide that the points of this robot were lost.
             if (r.recordedPoints.length === 0) continue;
             unreadPoints.delete(file); // new points were recorded on purpose
           }
@@ -364,5 +399,5 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
     return result;
   }
 
-  return { getSettingsPath, getPointsPath, loadFullSettingsFromDisk, queueSettingsWrite, getSettings, setSettings };
+  return { getSettingsPath, getPointsPath, loadFullSettingsFromDisk, queueSettingsWrite, getSettings, setSettings, pointsProblems };
 }

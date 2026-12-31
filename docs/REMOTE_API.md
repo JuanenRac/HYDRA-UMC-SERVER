@@ -285,6 +285,8 @@ file-backed (`data/users.json`) store.
 
 ## 2c. Full state: `GET` / `PUT` / `POST /api/settings`, and the atomic `POST /api/robot/:id/command`
 
+When the points file of a robot is damaged or cannot be read, the answer of `GET /api/settings` also carries `pointsProblems`: a list of `{ "controllerId", "robotId", "kind" }` with `kind` `damaged` (the file was set aside as `.corrupt-<time>`; it is reported until new points are recorded for that robot) or `unreadable` (the file is there and is left as it is). The field is absent when every file is fine, and it is not stored when a client sends the tree back.
+
 The same `GET`/`POST /api/settings` endpoint the web UI itself has always
 used - a remote client reads and writes through this exact contract, not
 a separate one.

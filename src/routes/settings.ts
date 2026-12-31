@@ -8,6 +8,7 @@ import express from "express";
 import { ifMatchAgrees, settingsRevision, redactSettingsSecrets } from "../serverPolicy";
 import { RobotIdDuplicatedError, duplicatedRobotBody, robotIdConflicts } from "../robotIds";
 import { settingsPayloadProblem } from "../requestBody";
+import type { PointsProblem } from "../settingsStore";
 
 type Middleware = (req: any, res: any, next: any) => unknown;
 
@@ -18,10 +19,12 @@ export interface SettingsRouteDeps {
   applySettingsUpdate: (payload: any) => Promise<{ robotId: unknown; requested: number; applied: number }[] | void>;
   /** The settings as the server holds them; without it the robot id report is empty. */
   getSettings?: () => any;
+  /** The robots whose points file cannot be used; GET /api/settings names them. */
+  pointsProblems?: (settings: any) => PointsProblem[];
 }
 
 export function registerSettingsRoutes(app: express.Express, deps: SettingsRouteDeps): void {
-  const { authenticate, requireAdmin, loadFullSettingsFromDisk, applySettingsUpdate, getSettings } = deps;
+  const { authenticate, requireAdmin, loadFullSettingsFromDisk, applySettingsUpdate, getSettings, pointsProblems } = deps;
   // API routes FIRST
   // This had no auth middleware at all - any unauthenticated
   // caller could GET the full settings object (controller IPs,
@@ -35,7 +38,10 @@ export function registerSettingsRoutes(app: express.Express, deps: SettingsRoute
     try {
       const settings = loadFullSettingsFromDisk();
       res.setHeader("ETag", `"${settingsRevision(settings)}"`);   // see ifMatchAgrees(): a client sends it back as If-Match when it saves
-      res.json((req as any).user?.role === "admin" ? settings : redactSettingsSecrets(settings));
+      const shown: any = (req as any).user?.role === "admin" ? settings : redactSettingsSecrets(settings);
+      // Only when there is something to say: the robots whose points file is damaged or cannot be read.
+      const problems = pointsProblems?.(settings) ?? [];
+      res.json(problems.length ? { ...shown, pointsProblems: problems } : shown);
     } catch (e) {
       console.error("Error reading settings", e);
       res.status(500).json({ error: "Failed to read settings" });
