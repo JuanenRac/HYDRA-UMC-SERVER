@@ -309,6 +309,8 @@ export interface MqttBridgeOptions {
   connect?: MqttConnect;
   log: (message: string) => void;
   now?: () => number;
+  /** The global stop to announce again on every connection, or null: a broker that restarted has lost the retained copy. */
+  stopInForce?: () => { keyFile?: string } | null;
 }
 
 export class MqttBridge {
@@ -356,6 +358,8 @@ export class MqttBridge {
       // After a reconnect the broker may have lost the retained copies: publish everything again.
       this.lastPublished.clear();
       this.publishNow();
+      const stop = this.options.stopInForce?.();
+      if (stop) this.publishSafety("SAFE_STOP", "global stop", stop.keyFile);
       if (commands) {
         client.subscribe(`${settings.prefix}/+/cmd/+`, { qos: 1 }, (error) => {
           if (error) this.options.log(`[MQTT] could not subscribe to the commands: ${error.message}`);

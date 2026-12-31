@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- **A global stop in force is announced again on MQTT when the server connects to the broker,** so a broker that restarted (and lost its retained messages) tells the bridges again. Only with `safety.publishGlobalStop` on.
+
 ## [0.8.4.1] - Safer jog and stored points
 
 ### Security

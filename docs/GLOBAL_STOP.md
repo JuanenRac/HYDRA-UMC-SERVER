@@ -18,6 +18,7 @@ last word, and a part that has not adopted this contract is exactly as safe as i
 
 ## The announcement
 
+- While the stop is in force it is published again on every connection to the broker, because a broker that restarted keeps no retained messages.
 - Topic: `<mqtt prefix>/safety/estop` (the default prefix is `hydra/swarm`, so `hydra/swarm/safety/estop`). QoS 1, **retained**.
 - Payload: the `SafetyState` contract of the SDK, `{ "schema_version": "1.0", "state": "SAFE_STOP", "source": "hydra-umc-server", "timestamp_utc": "...", "reason": "global stop by <account>" }`.
 - It is published after the stop was applied in memory, never before, and a broker that is down or an error in the publication never delays or breaks the stop. The answer of `POST /api/stop-all` then carries `announced: true` or `false`. Without the option the field is absent and nothing is published.
