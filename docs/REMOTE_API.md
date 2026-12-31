@@ -633,6 +633,10 @@ Both endpoints require a normal bearer token. They are deliberately separate
 from `/api/robot/:id/command`: voice may ask for an action but it can never
 turn into an actuator call on this route.
 
+From outside under the `view` policy of the [trusted networks](REMOTE_ACCESS_VPN.md), both endpoints accept a spoken
+stop only: the turn whose intent is `stop` and its confirmation. Anything else answers `403` with
+`code: "remote-policy"`, without the reply of the Voice UI. The bearer token is required all the same.
+
 - `POST /api/voice/turn` accepts a bounded `voice_turn` object and relays it
   to the locally configured HYDRA-UMC-VOICE-UI gateway. The Server owns the
   Voice UI token, so Android and Watch clients never receive it. It returns a

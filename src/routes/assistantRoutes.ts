@@ -126,6 +126,9 @@ export function registerAssistantRoutes(app: express.Express, deps: { authentica
         console.error(`[VOICE] gateway contract failure requestId=${requestId}`);
         return res.status(502).json({ error: "HYDRA-UMC-VOICE-UI returned an invalid assistant reply" });
       }
+      // From outside under the `view` policy of the trusted networks, only a spoken stop goes on: nothing else is answered.
+      const refuseUnlessStop = (req as any).refuseUnlessStop as (() => unknown) | undefined;
+      if (refuseUnlessStop && (reply.intent as any)?.name !== "stop") return refuseUnlessStop();
       // Real gap found live: HYDRA-UMC-VOICE-UI's own gateway.py is a
       // deliberately pure/stateless intent classifier (its own docstring:
       // "an authenticated Server ... integration can replace the response
@@ -209,6 +212,8 @@ export function registerAssistantRoutes(app: express.Express, deps: { authentica
         console.error(`[VOICE] confirmation refused: ${verdict.error}`);
         return res.status(verdict.status).json({ error: verdict.error });
       }
+      const refuseUnlessStop = (req as any).refuseUnlessStop as (() => unknown) | undefined;
+      if (refuseUnlessStop && verdict.result.status === "confirmed" && (verdict.result.intent as { name?: unknown }).name !== "stop") return refuseUnlessStop();
       // who confirmed what, by request id: neither the token nor the transcript is logged
       industrialLog(`[VOICE] confirmation user=${subject} requestId=${String(verdict.result.requestId ?? "-")} status=${String(verdict.result.status)} verified=${verdict.verified}`);
       onVoiceEvent?.({ event: "confirm", requestId: String(verdict.result.requestId ?? ""), status: String(verdict.result.status ?? ""), subject });

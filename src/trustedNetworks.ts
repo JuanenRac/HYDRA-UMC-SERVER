@@ -7,7 +7,7 @@
 // where a request comes from: the house (the private ranges, or the ranges listed in the configuration file) and
 // its VPN count as trusted, anything else is "outside". From outside, administering the server (users, settings,
 // service control, power, bridges) is refused, an "outside" policy of `view` refuses everything but looking and
-// stopping, and an account can only sign in with the second factor turned on. Nothing changes while the option
+// stopping (a spoken stop included), and an account can only sign in with the second factor turned on. Nothing changes while the option
 // is off. The address is the one of the socket: behind a reverse proxy every request looks like the proxy's own
 // (the server has no setting to believe a forwarded address), so use the VPN, not a proxy, for remote access.
 import net from "node:net";
@@ -123,7 +123,10 @@ const ADMIN_PATH = /^\/api\/(admin|users|system|ecosystem\/service|integrations|
 /** What a person may always do from outside, even when the policy is `view`: sign in and out, their own second factor, tickets for pictures, their phone's push token. */
 const OWN_PATH = /^\/api\/(login|logout|refresh|totp|push\/devices|camera\/ticket)(\/|$)/;
 
-export type OutsideVerdict = { allowed: true } | { allowed: false; reason: "admin" | "view" };
+/** The voice routes: under `view` they stay open for a spoken stop only, which is known once the Voice UI has answered. */
+const VOICE_PATH = /^\/api\/voice\/(turn|confirm)$/;
+
+export type OutsideVerdict = { allowed: true; stopOnly?: true } | { allowed: false; reason: "admin" | "view" };
 
 /**
  * Whether a request that comes from outside may go on. `command` is the `command` of the body of a robot command
@@ -139,6 +142,7 @@ export function outsideVerdict(settings: TrustedNetworksSettings, method: string
   if (reads || OWN_PATH.test(path)) return { allowed: true };
   if (method === "POST" && path === "/api/stop-all") return { allowed: true };
   if (method === "POST" && /^\/api\/robot\/[^/]+\/command$/.test(path) && (command === "stop" || command === "disable")) return { allowed: true };
+  if (method === "POST" && VOICE_PATH.test(path)) return { allowed: true, stopOnly: true };
   return { allowed: false, reason: "view" };
 }
 
@@ -156,15 +160,20 @@ export function makeTrustedNetworksGate(get: () => TrustedNetworksSettings, audi
     if (!settings.enabled) return next();
     if (classify(req.ip, settings) === "local") return next();
     const verdict = outsideVerdict(settings, String(req.method ?? "GET").toUpperCase(), String(req.path ?? ""), req.body?.command);
-    if (verdict.allowed) return next();
-    try {
-      audit?.record({ type: "remote-policy", outcome: "refused", userId: req.user?.id, username: req.user?.username, ip: req.ip, detail: { method: req.method, path: req.path, policy: settings.outside } });
-    } catch { /* an audit that cannot be written never turns a refusal into an answer of success */ }
-    return res.status(403).json({
-      error: verdict.reason === "admin" ? "this is only possible from the house or over the VPN" : "from outside only looking and stopping are possible; use the house network or the VPN",
-      code: "remote-policy",
-      needs: "vpn",
-    });
+    const refuse = (reason: "admin" | "view") => {
+      try {
+        audit?.record({ type: "remote-policy", outcome: "refused", userId: req.user?.id, username: req.user?.username, ip: req.ip, detail: { method: req.method, path: req.path, policy: settings.outside } });
+      } catch { /* an audit that cannot be written never turns a refusal into an answer of success */ }
+      return res.status(403).json({
+        error: reason === "admin" ? "this is only possible from the house or over the VPN" : "from outside only looking and stopping are possible; use the house network or the VPN",
+        code: "remote-policy",
+        needs: "vpn",
+      });
+    };
+    if (!verdict.allowed) return refuse(verdict.reason);
+    // the route refuses, after it has signed the caller in, whatever turns out not to be a stop
+    if (verdict.stopOnly) req.refuseUnlessStop = () => refuse("view");
+    return next();
   };
 }
 

@@ -104,7 +104,7 @@ also tell, request by request, where an address comes from. The option is **off 
 |---|---|---|
 | `local` | the private ranges and the loopback | Ranges (CIDR) that count as the house. A list replaces the default. |
 | `vpn` | none | Ranges of the VPN (the address of the WireGuard or Tailscale subnet); they count as the house. |
-| `outside` | `operate` | What a request from any other address may do: `operate` (everything but administering) or `view` (only looking, stopping and its own sign-in). |
+| `outside` | `operate` | What a request from any other address may do: `operate` (everything but administering) or `view` (only looking, stopping, a spoken stop included, and its own sign-in). |
 | `outsideRequiresSecondFactor` | `true` | From outside, only an account that has the second factor on can sign in or renew its session. |
 
 While the option is on:
@@ -113,7 +113,9 @@ While the option is on:
   submissions, saving the settings and the commands to the machine bridges answer `403` with `code: "remote-policy"`
   and `needs: "vpn"`, and the refusal is written in the audit log. A stop is never refused.
   Overwriting the settings over the WebSocket is refused from outside too (the message answers the same code).
-* With `outside: "view"` the robot commands other than stop and disable are refused too.
+* With `outside: "view"` the robot commands other than stop and disable are refused too. A spoken stop is still
+  accepted from outside (`POST /api/voice/turn`, and `POST /api/voice/confirm` when it asks for a confirmation), with the
+  same sign-in as everywhere; any other spoken request answers `403` (`remote-policy`).
 * A sign-in from outside by an account without the second factor answers `403` (`second-factor-required`) after the
   password was checked; turn the factor on from the house or the VPN first.
 * A range that is not an address range is ignored (the trusted area only ever gets smaller) and counted in the
