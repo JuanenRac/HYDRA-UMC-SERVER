@@ -201,3 +201,29 @@ const NODE_SENTENCES: Record<VoiceLanguage, Record<NodeState, (node: string) => 
 export function nodeStateText(node: string, state: NodeState, locale: unknown): string {
   return NODE_SENTENCES[voiceLanguageOf(locale)][state](node);
 }
+
+// What became of a spoken stop. "Stopped" is only said when every robot confirmed it.
+const STOP_CONFIRMED: Record<VoiceLanguage, string> = {
+  en: "Stopped: every robot confirmed it.",
+  es: "Parado: todos los robots lo han confirmado.",
+  de: "Angehalten: Alle Roboter haben es bestätigt.",
+  fr: "Arrêté : tous les robots l’ont confirmé.",
+  it: "Fermato: tutti i robot lo hanno confermato.",
+  ja: "停止しました。すべてのロボットが確認しました。",
+  zh: "已停止：所有机器人均已确认。",
+  pt: "Parado: todos os robôs o confirmaram.",
+};
+const STOP_UNCONFIRMED: Record<VoiceLanguage, string> = {
+  en: "Stop NOT confirmed. Press Stop on the screen or the physical E-STOP now.",
+  es: "Parada NO confirmada. Pulse ya STOP en la pantalla o la seta física.",
+  de: "Stopp NICHT bestätigt. Drücken Sie jetzt STOP auf dem Bildschirm oder den Hardware-Not-Aus.",
+  fr: "Arrêt NON confirmé. Appuyez maintenant sur STOP à l’écran ou sur l’arrêt d’urgence physique.",
+  it: "Arresto NON confermato. Prema subito STOP sullo schermo o il pulsante di emergenza fisico.",
+  ja: "停止は確認されていません。すぐに画面の STOP か物理の非常停止を押してください。",
+  zh: "停止未确认。请立即按屏幕上的 STOP 或物理急停。",
+  pt: "Paragem NÃO confirmada. Prima já STOP no ecrã ou a paragem de emergência física.",
+};
+
+export function stopOutcomeText(confirmed: boolean, locale: unknown): string {
+  return (confirmed ? STOP_CONFIRMED : STOP_UNCONFIRMED)[voiceLanguageOf(locale)];
+}

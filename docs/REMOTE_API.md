@@ -650,8 +650,18 @@ turn into an actuator call on this route.
   wrong subject or a bad signature is `502`. Without the key the result is
   passed on with `verified: false`, and `HYDRA_UMC_VOICE_CONFIRM_REQUIRE_SIGNATURE=1`
   answers `503` instead. `expired` and `invalid` results are relayed as they are.
-  The route executes nothing; who confirmed what is written to the industrial
-  log by request id and user, never the token or the transcript.
+  The only order the route carries out is a confirmed stop (below; send
+  `locale` with the token to have it told in that language); who confirmed what
+  is written to the industrial log by request id and user, never the token or
+  the transcript.
+- **A spoken stop is carried out by the server.** When the reply of a turn is a
+  stop to be answered at once (`priority: "safety-stop"`, intent `stop`, no
+  confirmation), or a confirmation of a stop is `confirmed`, the server runs the
+  same global stop as `POST /api/stop-all` and adds to the answer
+  `stop: {executedBy: "server", confirmed, stoppedCount, failedCount, persisted}`,
+  with `text`, `textLanguage` and `messageCode`: `stop_confirmed` only when at
+  least one robot stopped and none failed, `stop_unconfirmed` otherwise. Both
+  routes stay open in read-only mode, as the STOP button does.
 - `GET /api/watch/system-status` returns a small authenticated
   `system_status` health card with CPU, memory and uptime. It intentionally
   excludes full settings, credentials and filesystem paths.

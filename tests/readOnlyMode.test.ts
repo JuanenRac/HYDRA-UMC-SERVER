@@ -15,7 +15,7 @@ test("readOnlyEnabled: off by default, on only for a plain yes", () => {
 
 test("readOnlyAllows: reading, the session, the tickets, STOP and the safe-mode disable go on", () => {
   for (const method of ["GET", "get", "HEAD", "OPTIONS"]) assert.equal(readOnlyAllows(method, "/api/settings"), true, method);
-  for (const path of ["/api/login", "/api/refresh", "/api/logout", "/api/camera/ticket", "/api/info/ticket", "/api/stop-all", "/api/stop-all/"]) {
+  for (const path of ["/api/login", "/api/refresh", "/api/logout", "/api/camera/ticket", "/api/info/ticket", "/api/stop-all", "/api/stop-all/", "/api/voice/turn", "/api/voice/confirm"]) {
     assert.equal(readOnlyAllows("POST", path), true, path);
   }
   for (const command of ["stop", "disable"]) assert.equal(readOnlyAllows("POST", "/api/robot/3/command", command), true, command);

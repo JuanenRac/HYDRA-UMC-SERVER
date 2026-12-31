@@ -15,11 +15,12 @@ export function readOnlyEnabled(value: string | undefined = process.env.HYDRA_UM
 
 const SESSION_PATH = /^\/api\/(login|logout|refresh)\/?$/;
 const TICKET_PATH = /^\/api\/(camera|info)\/ticket\/?$/;
+const VOICE_PATH = /^\/api\/voice\/(turn|confirm)\/?$/;
 const ROBOT_COMMAND_PATH = /^\/api\/robot\/[^/]+\/command\/?$/;
 
 /**
  * Whether a request may go on in read-only mode: a read, the session (sign in, renewal, sign out), the tickets that only read in substance,
- * the global stop, and a robot command that is a stop or the safe-mode disable. `command` is the `command` of the body of a robot command.
+ * the global stop, a spoken turn (which writes nothing but a stop), and a robot command that is a stop or the safe-mode disable. `command` is the `command` of the body of a robot command.
  */
 export function readOnlyAllows(method: string | undefined, path: string | undefined, command?: unknown): boolean {
   const verb = (method ?? "").toUpperCase();
@@ -28,6 +29,8 @@ export function readOnlyAllows(method: string | undefined, path: string | undefi
   if (verb !== "POST") return false;
   if (SESSION_PATH.test(clean) || TICKET_PATH.test(clean)) return true;
   if (clean.replace(/\/+$/, "") === "/api/stop-all") return true;
+  // a spoken turn moves nothing, and a spoken stop is a stop
+  if (VOICE_PATH.test(clean)) return true;
   return ROBOT_COMMAND_PATH.test(clean) && (command === "stop" || command === "disable");
 }
 

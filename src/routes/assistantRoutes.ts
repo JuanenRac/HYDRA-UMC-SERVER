@@ -11,14 +11,34 @@ import { industrialLog } from "../runtime";
 import { VOICE_UI_URL, VOICE_UI_TOKEN, VOICE_UI_TIMEOUT_MS, validateVoiceTurnPayload, isAssistantReplyForRequest } from "../upstreamConfig";
 import type { SecurityConfig } from "../securityConfig";
 import { identityHeader } from "../serviceIdentity";
-import { voiceLanguageOf, voiceStatusText, nodeStateText, type NodeState, type RobotNews } from "../voiceText";
+import { voiceLanguageOf, voiceStatusText, nodeStateText, stopOutcomeText, type NodeState, type RobotNews } from "../voiceText";
 import { judgeConfirmationResult, subjectOf, validateConfirmRequest } from "../voiceConfirm";
 import type { VoiceEvent } from "../voiceChain";
 
 type Middleware = (req: any, res: any, next: any) => unknown;
 
-export function registerAssistantRoutes(app: express.Express, deps: { authenticate: Middleware; getSettings: () => any; security: SecurityConfig; onVoiceEvent?: (event: VoiceEvent) => void; nodeState?: (node: string) => NodeState; robotNews?: (robotId: number) => RobotNews | undefined }): void {
-  const { authenticate, getSettings, security, onVoiceEvent, nodeState, robotNews } = deps;
+export function registerAssistantRoutes(app: express.Express, deps: { authenticate: Middleware; getSettings: () => any; security: SecurityConfig; onVoiceEvent?: (event: VoiceEvent) => void; nodeState?: (node: string) => NodeState; robotNews?: (robotId: number) => RobotNews | undefined; stopAll: (user: any, ip: string | undefined) => Promise<{ stoppedCount: number; failedCount: number; persisted: boolean }> }): void {
+  const { authenticate, getSettings, security, onVoiceEvent, nodeState, robotNews, stopAll } = deps;
+  // A spoken stop is carried out here, by the same global stop as the STOP button, and "stopped" is only said when every robot confirmed it.
+  async function carryOutSpokenStop(req: any, locale: unknown) {
+    let stoppedCount = 0;
+    let failedCount = 0;
+    let persisted = false;
+    let ran = false;
+    try {
+      ({ stoppedCount, failedCount, persisted } = await stopAll(req.user, req.ip));
+      ran = true;
+    } catch (error) {
+      industrialLog(`[VOICE] the spoken stop failed (${error instanceof Error ? error.message : "unknown error"}).`);
+    }
+    const confirmed = ran && failedCount === 0 && stoppedCount > 0;
+    return {
+      text: stopOutcomeText(confirmed, locale),
+      messageCode: confirmed ? "stop_confirmed" : "stop_unconfirmed",
+      textLanguage: voiceLanguageOf(locale),
+      stop: { executedBy: "server", confirmed, stoppedCount, failedCount, persisted },
+    };
+  }
   // Real spoken "status" text for the voice assistant's own status intent -
   // see this function's one real call site (POST /api/voice/turn) for why
   // this exists at all. Reuses the exact same real sources
@@ -59,10 +79,10 @@ export function registerAssistantRoutes(app: express.Express, deps: { authentica
     return voiceStatusText({ ...facts, robotId, robotRegistered: found, ...(found && robotNews ? { robotNews: robotNews(robotId) } : {}) }, locale);
   }
 
-  // Authenticated, non-actuating relay for a recognised voice turn. The
+  // Authenticated relay for a recognised voice turn. The
   // phone/watch presents its ordinary Server JWT; the Server alone holds the
   // local Voice UI token. This is intentionally REST rather than a robot
-  // command route, and it never translates an intent into movement.
+  // command route: it never translates an intent into movement, and the only order it carries out is the global stop.
   app.post("/api/voice/turn", authenticate, async (req, res) => {
     // Real per-client gate (Config > Remote Access, remoteAccessAllowed()'s
     // own header comment above) - the paired phone sends
@@ -134,6 +154,10 @@ export function registerAssistantRoutes(app: express.Express, deps: { authentica
         reply.messageParams = { node, state };
         reply.textLanguage = voiceLanguageOf(req.body.locale);
       }
+      // A stop the Voice UI answers at once is carried out now; one that waits for a confirmation, on the confirmation.
+      if (reply.priority === "safety-stop" && (reply.intent as any)?.name === "stop" && reply.requiresConfirmation === false) {
+        Object.assign(reply, await carryOutSpokenStop(req, req.body.locale));
+      }
       // Do not log the transcript or reply text: both can contain operator
       // information. The correlation ID and safety fields are sufficient for
       // operational diagnosis.
@@ -151,7 +175,7 @@ export function registerAssistantRoutes(app: express.Express, deps: { authentica
   // The confirmation of a spoken request that needed one. Same session, same per-client gate as the turn. The Voice UI is asked to
   // confirm the token for the signed-in user, and a confirmed answer is believed only when it names that user and, with the shared
   // key configured, its signature verifies (see voiceConfirm.ts). Non-actuating like the turn: it reports whether the request is
-  // confirmed, it executes nothing, and the answer says whether it was verified.
+  // confirmed and whether the answer was verified. The one thing it carries out is a confirmed stop.
   app.post("/api/voice/confirm", authenticate, async (req, res) => {
     if (!remoteAccessAllowed(realSettings(getSettings()), req.headers["x-hydra-client"] as string | undefined)) {
       return res.status(404).end();
@@ -188,7 +212,10 @@ export function registerAssistantRoutes(app: express.Express, deps: { authentica
       // who confirmed what, by request id: neither the token nor the transcript is logged
       industrialLog(`[VOICE] confirmation user=${subject} requestId=${String(verdict.result.requestId ?? "-")} status=${String(verdict.result.status)} verified=${verdict.verified}`);
       onVoiceEvent?.({ event: "confirm", requestId: String(verdict.result.requestId ?? ""), status: String(verdict.result.status ?? ""), subject });
-      res.set("Cache-Control", "no-store").json({ ...verdict.result, verified: verdict.verified });
+      const stopped = verdict.result.status === "confirmed" && (verdict.result.intent as { name?: unknown }).name === "stop"
+        ? await carryOutSpokenStop(req, req.body.locale)
+        : {};
+      res.set("Cache-Control", "no-store").json({ ...verdict.result, verified: verdict.verified, ...stopped });
     } catch (error) {
       const timedOut = error instanceof DOMException && error.name === "TimeoutError";
       console.error(`[VOICE] gateway unavailable for a confirmation reason=${timedOut ? "timeout" : "connection"}`);
