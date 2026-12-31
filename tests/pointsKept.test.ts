@@ -70,3 +70,31 @@ test("the automatic copy of the settings carries the points", async () => {
   await store.queueSettingsWrite(tree());
   assert.equal(JSON.parse(fs.readFileSync(path.join(pointsCopyOf(copies[0]), "c1", "1.json"), "utf-8")).length, 3);
 });
+
+test("the robots whose points file is damaged are reported, also after a restart", async () => {
+  const { dir, file } = await damaged();
+  const store = createSettingsStore(dir, { log: () => undefined });
+  const settings = store.getSettings();
+  assert.deepEqual(store.pointsProblems(settings), [{ controllerId: "c1", robotId: 1, kind: "damaged" }]);
+  // A save after a restart, with the list still empty, does not create the file and so does not hide the problem.
+  const restarted = createSettingsStore(dir, { log: () => undefined });
+  const again = restarted.getSettings();
+  await restarted.queueSettingsWrite({ ...again, pointsProblems: restarted.pointsProblems(again) });
+  assert.equal(fs.existsSync(file), false);
+  assert.equal(restarted.pointsProblems(again).length, 1);
+  assert.equal(fs.readFileSync(restarted.getSettingsPath(), "utf-8").includes("pointsProblems"), false);
+  again.controllers[0].robots[0].recordedPoints = [{ n: 7 }];
+  await restarted.queueSettingsWrite(again);
+  assert.deepEqual(restarted.pointsProblems(again), []);
+});
+
+test("a file that cannot be read is reported", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "points-"));
+  const first = createSettingsStore(dir, { log: () => undefined });
+  await first.queueSettingsWrite(tree());
+  const file = first.getPointsPath("c1", 1);
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  const store = createSettingsStore(dir, { log: () => undefined });
+  assert.deepEqual(store.pointsProblems(store.getSettings()), [{ controllerId: "c1", robotId: 1, kind: "unreadable" }]);
+});

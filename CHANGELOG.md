@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`GET /api/settings` names the robots whose points file is damaged or cannot be read** (`pointsProblems`, present only then), also after a restart, so a client can warn that their points are not there.
+
 ### Fixed
 
 - **A global stop in force is announced again on MQTT when the server connects to the broker,** so a broker that restarted (and lost its retained messages) tells the bridges again. Only with `safety.publishGlobalStop` on.
