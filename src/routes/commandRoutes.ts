@@ -9,7 +9,7 @@
 // variable.
 import express from "express";
 import { requireAdmin } from "../auth";
-import { solveJoints } from "../kinematics";
+import { genericPosition, solveJoints } from "../kinematics";
 import { robotCommandsTotal } from "../metrics";
 import { ambiguousRobotBody } from "../robotIds";
 import { claimConflict, readControllerId, type ClaimConflict } from "../claimPolicy";
@@ -734,6 +734,12 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
                   const j = params?.joints;
                   const hasValidJoints = j && typeof j === "object" && JOINT_KEYS.every((k) => typeof j[k] === "number" && Number.isFinite(j[k]));
                   robot.joints = hasValidJoints ? { j1: j.j1, j2: j.j2, j3: j.j3, j4: j.j4, j5: j.j5, j6: j.j6 } : solvedJoints!;
+                  // A relative jog of 0 with joints is a move of the joints alone (turning the base): for the arm the
+                  // server has the kinematics of, the stored position follows them, or the next step would be added
+                  // to the old place and turn the arm back.
+                  if (hasValidJoints && !isAbsolute && params.amount === 0 && !homeFor(robot.model).listed) {
+                    Object.assign(robot.pos, genericPosition(robot.joints));
+                  }
                   patch = { pos: robot.pos, joints: robot.joints };
                 } else if (target === "xytable" && robot.hasXYTable && robot.xyTable) {
                   const axis = params.axis === "x" ? "x" : (params.axis === "y" ? "y" : null);
