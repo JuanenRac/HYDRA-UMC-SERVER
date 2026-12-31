@@ -83,5 +83,7 @@ test("a spoken stop is carried out and its result is what is said", async () => 
   } finally {
     server.close();
     voice.close();
+    // the runtime announces the server on the network, which would keep the test process alive
+    (await import("../src/runtime")).bonjour.destroy();
   }
 });
