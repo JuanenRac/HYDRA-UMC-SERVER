@@ -203,3 +203,15 @@ test("a jog of the generic arm is refused when the point is out of reach or a jo
   assert.equal(small.json.warnings, undefined);
   assert.ok(Math.abs(genericPosition(t.robot(2).joints).x - t.robot(2).pos.x) < 0.5);
 });
+
+test("a jog of 0 that turns the base of the generic arm moves the stored position with it", async () => {
+  const t = setup();
+  await t.call("2", { command: "reset" });
+  const turned = { ...t.robot(2).joints, j1: 15 };
+  await t.call("2", { command: "jog", params: { axis: "x", amount: 0, joints: turned } });
+  assert.ok(Math.abs(t.robot(2).pos.y - genericPosition(turned).y) < 0.5);
+  // the next step starts from there: the base stays where it was turned to
+  const step = await t.call("2", { command: "jog", params: { axis: "z", amount: 1 } });
+  assert.equal(step.json.warnings, undefined);
+  assert.ok(Math.abs(t.robot(2).joints.j1 - 15) < 0.5, `j1 ${t.robot(2).joints.j1}`);
+});
