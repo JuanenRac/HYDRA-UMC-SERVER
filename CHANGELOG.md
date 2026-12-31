@@ -2,6 +2,10 @@
 
 ## [0.8.4.1] - Safer jog and stored points
 
+### Security
+
+- **`ws`, the WebSocket library of the server, is updated to 8.23.4,** which closes the published high severity advisories of earlier 8.x versions.
+
 ### Fixed
 
 - **The joints a client sends with a jog are held to 20 degrees per joint,** like the ones the server solves: a jog that would swing a joint further is refused (`warnings`, `field: "jog"`) and nothing moves.
