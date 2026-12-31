@@ -25,13 +25,19 @@ test("a spoken stop is carried out and its result is what is said", async () => 
   process.env.HYDRA_UMC_VOICE_UI_TOKEN = "test-token";
   // the address of the Voice UI is read when the module is loaded
   const { registerAssistantRoutes } = await import("../src/routes/assistantRoutes");
+  const { makeTrustedNetworksGate, resolveTrustedNetworks } = await import("../src/trustedNetworks");
 
   const calls: string[] = [];
+  let signedIn = true;
+  // no range counts as the house, so the loopback of the test is "outside"
+  let networks = resolveTrustedNetworks(false, { outside: "view", local: [] });
+  const refusals: string[] = [];
   let outcome: { stoppedCount: number; failedCount: number; persisted: boolean } | Error = { stoppedCount: 2, failedCount: 0, persisted: true };
   const app = express();
   app.use(express.json());
+  app.use(makeTrustedNetworksGate(() => networks, { record: (entry) => { refusals.push(entry.outcome); } }));
   registerAssistantRoutes(app, {
-    authenticate: (req: any, _res: any, next: () => void) => { req.user = { id: "u1", username: "operator", role: "operator" }; next(); },
+    authenticate: (req: any, res: any, next: () => void) => { if (!signedIn) return res.status(401).json({ error: "sign in" }); req.user = { id: "u1", username: "operator", role: "operator" }; next(); },
     getSettings: () => ({ controllers: [] }),
     security: { voiceOptions: () => ({}) } as any,
     stopAll: async (user: any) => {
@@ -80,6 +86,32 @@ test("a spoken stop is carried out and its result is what is said", async () => 
     reply = { type: "confirmation_result", status: "expired" };
     assert.equal((await post("/api/voice/confirm", { confirmationToken: "tok" })).stop, undefined);
     assert.equal(calls.length, 1);
+
+    // from outside under the view policy a spoken stop is carried out, at once or on its confirmation
+    networks = resolveTrustedNetworks(true, { outside: "view", local: [] });
+    calls.length = 0;
+    reply = { ...stopReply };
+    assert.equal((await post("/api/voice/turn", turn)).stop.confirmed, true);
+    reply = { type: "confirmation_result", status: "confirmed", requestId: "r1", subject: "operator", intent: { name: "stop", entities: {} } };
+    assert.equal((await post("/api/voice/confirm", { confirmationToken: "tok" })).stop.confirmed, true);
+    assert.equal(calls.length, 2);
+    assert.equal(refusals.length, 0);
+
+    // and any other spoken order is refused, with nothing of its answer
+    reply = { ...stopReply, priority: undefined, intent: { name: "go_home", entities: {} }, requiresConfirmation: true, confirmationToken: "secret" };
+    const refused = await post("/api/voice/turn", turn);
+    assert.equal(refused.code, "remote-policy");
+    assert.equal(refused.confirmationToken, undefined);
+    reply = { type: "confirmation_result", status: "confirmed", requestId: "r1", subject: "operator", intent: { name: "go_home", entities: {} } };
+    assert.equal((await post("/api/voice/confirm", { confirmationToken: "tok" })).code, "remote-policy");
+    assert.deepEqual(refusals, ["refused", "refused"]);
+    assert.equal(calls.length, 2);
+
+    // a stop from outside still needs the caller signed in
+    signedIn = false;
+    reply = { ...stopReply };
+    assert.equal((await post("/api/voice/turn", turn)).error, "sign in");
+    assert.equal(calls.length, 2);
   } finally {
     server.close();
     voice.close();

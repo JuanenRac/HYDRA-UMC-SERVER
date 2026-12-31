@@ -76,7 +76,7 @@ test("from outside, administering is refused in both policies and operating only
     assert.deepEqual(outsideVerdict(operate, method, path), { allowed: false, reason: "admin" }, `${method} ${path}`);
     assert.deepEqual(outsideVerdict(view, method, path), { allowed: false, reason: "admin" }, `${method} ${path}`);
   }
-  for (const [method, path, command] of [["POST", "/api/robot/1/command", "jog"], ["POST", "/api/robot/1/command", "reset"], ["POST", "/api/robot/1/claim", undefined], ["POST", "/api/voice/turn", undefined]] as const) {
+  for (const [method, path, command] of [["POST", "/api/robot/1/command", "jog"], ["POST", "/api/robot/1/command", "reset"], ["POST", "/api/robot/1/claim", undefined]] as const) {
     assert.equal(outsideVerdict(operate, method, path, command).allowed, true, `${path} ${command}`);
     assert.deepEqual(outsideVerdict(view, method, path, command), { allowed: false, reason: "view" }, `${path} ${command}`);
   }
@@ -84,6 +84,11 @@ test("from outside, administering is refused in both policies and operating only
     assert.equal(outsideVerdict(view, method, path, command).allowed, true, `${method} ${path} ${command}`);
   }
   assert.equal(outsideVerdict(view, "POST", "/api/stop-all/release").allowed, false);
+  // the voice routes stay open under view for a spoken stop only, which the route tells apart
+  for (const path of ["/api/voice/turn", "/api/voice/confirm", "/API/Voice/Turn/"]) {
+    assert.deepEqual(outsideVerdict(view, "POST", path), { allowed: true, stopOnly: true }, path);
+    assert.deepEqual(outsideVerdict(operate, "POST", path), { allowed: true }, path);
+  }
 });
 
 test("from outside, the case of the path, a closing slash and the method do not get round the administration list", () => {
