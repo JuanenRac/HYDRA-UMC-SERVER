@@ -1014,6 +1014,7 @@ async function startServer() {
       getSettings: () => redactSettingsSecrets(getSettings()),
       allowedCommands: ROBOT_COMMANDS,
       log: industrialLog,
+      stopInForce: () => (security.globalStopPublished() && stopState.snapshot().software === "stopped" ? { keyFile: security.globalStopKeyFile() } : null),
     });
   });
 

@@ -103,6 +103,23 @@ test("readSecret prefers the file and gives nothing for a missing one", async ()
   }
 });
 
+test("a global stop in force is announced again on a connection, and nothing is announced without one", async () => {
+  for (const inForce of [true, false]) {
+    const broker = await startBroker();
+    const sub = watcher(broker.url, "hydra/swarm/#");
+    await sub.ready;
+    const bridge = new MqttBridge({ settings: settings({ url: broker.url }), getSettings: () => tree(), allowedCommands: ROBOT_COMMANDS, log: () => undefined, stopInForce: () => (inForce ? {} : null) });
+    bridge.start();
+    await until(() => sub.messages.some((m) => m.topic === "hydra/swarm/status"), "the online status");
+    await wait(200);
+    const said = sub.messages.filter((m) => m.topic === "hydra/swarm/safety/estop").map((m) => JSON.parse(m.text).state);
+    assert.deepEqual(said, inForce ? ["SAFE_STOP"] : []);
+    await bridge.stop();
+    await sub.close();
+    await broker.close();
+  }
+});
+
 test("the state goes out retained, only what changed is sent again, and a clean stop says offline", async () => {
   const broker = await startBroker();
   const sub = watcher(broker.url, "hydra/swarm/#");

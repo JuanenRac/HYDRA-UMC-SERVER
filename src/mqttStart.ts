@@ -21,6 +21,7 @@ export interface StartMqttOptions {
   log: (message: string) => void;
   /** Replaces the client of the broker / the sign-in (the checks of the server use simulated ones). */
   connect?: ConstructorParameters<typeof MqttBridge>[0]["connect"];
+  stopInForce?: ConstructorParameters<typeof MqttBridge>[0]["stopInForce"];
   login?: (username: string, password: string) => Promise<{ status: number; body: any }>;
 }
 
@@ -82,6 +83,7 @@ export function startMqttBridge(options: StartMqttOptions): MqttBridge | null {
     execute: account ? loopbackExecutor(options.port, options.tls) : undefined,
     connect: options.connect,
     log: options.log,
+    stopInForce: options.stopInForce,
   });
   try {
     bridge.start();
