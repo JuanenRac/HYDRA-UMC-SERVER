@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.4.1] - Safer jog and stored points
+
+### Security
+
+- **`ws`, the WebSocket library of the server, is updated to 8.23.4,** which closes the published high severity advisories of earlier 8.x versions.
 
 ### Fixed
 
