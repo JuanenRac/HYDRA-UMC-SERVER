@@ -151,6 +151,46 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
   // cleaned up within milliseconds, never across a process restart), so
   // it's real garbage, safe to remove unconditionally.
 
+  // Points files that exist (or existed) and could not be read. An empty list is never written over them.
+  const unreadPoints = new Set<string>();
+
+  /** The points of one robot file, undefined when there is no file; throws when the file cannot be used. */
+  function readPoints(file: string): unknown[] | undefined {
+    let text: string;
+    try {
+      text = fs.readFileSync(file, "utf-8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+      throw error;
+    }
+    const points = JSON.parse(text);
+    if (!Array.isArray(points)) throw new SyntaxError("the file does not hold a list");
+    return points;
+  }
+
+  function pointsInMemory(controllerId: unknown, robotId: unknown): unknown[] {
+    const controller = lastKnownSettings?.controllers?.find((c: any) => c.id === controllerId);
+    const points = controller?.robots?.find((r: any) => r.id === robotId)?.recordedPoints;
+    return Array.isArray(points) ? points : [];
+  }
+
+  function keepPointsFile(file: string, error: NodeJS.ErrnoException | SyntaxError): void {
+    const first = !unreadPoints.has(file);
+    unreadPoints.add(file);
+    // A damaged file is renamed. A file that could not be read (permissions, disk) may be intact: it stays.
+    if (error instanceof SyntaxError) {
+      const aside = `${file}.corrupt-${Date.now()}`;
+      try {
+        fs.renameSync(file, aside);
+        industrialLog(`[STORE] The points file ${file} is damaged (${error.message}); it was set aside as ${aside} and is not overwritten.`);
+        return;
+      } catch (renameError) {
+        industrialLog(`[STORE] The points file ${file} is damaged and could not be set aside: ${(renameError as Error).message}`);
+      }
+    }
+    if (first) industrialLog(`[STORE] The points file ${file} could not be read (${error.message}); it is left as it is until new points are recorded for that robot.`);
+  }
+
   // Reassembles the full in-memory settings shape (recordedPoints inline,
   // exactly as every route/broadcast in this file already expects) from
   // the split on-disk layout: data/settings.json (everything else) plus
@@ -187,17 +227,14 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
       for (const r of c.robots || []) {
         const pointsPath = getPointsPath(c.id, r.id);
         try {
-          if (fs.existsSync(pointsPath)) {
-            r.recordedPoints = JSON.parse(fs.readFileSync(pointsPath, "utf-8"));
-          } else if (!Array.isArray(r.recordedPoints)) {
-            r.recordedPoints = [];
-          }
-        } catch {
-          // Corrupt points file for this ONE robot - don't let it take
-          // down settings for every other robot, just start this robot
-          // with no recorded points (same fallback the whole file already
-          // gets one level up if settings.json itself is unreadable).
-          r.recordedPoints = [];
+          r.recordedPoints = readPoints(pointsPath) ?? (Array.isArray(r.recordedPoints) ? r.recordedPoints : []);
+          if (fs.existsSync(pointsPath)) unreadPoints.delete(pointsPath);
+        } catch (error) {
+          // The file of this ONE robot is there and cannot be used. It is never replaced by an empty list: the
+          // other robots keep working, a damaged file is set aside for inspection and nothing is written over it
+          // until someone records points for this robot again.
+          r.recordedPoints = pointsInMemory(c.id, r.id);
+          keepPointsFile(pointsPath, error as NodeJS.ErrnoException | SyntaxError);
         }
       }
     }
@@ -279,7 +316,12 @@ export function createSettingsStore(dataPath: string, options: SettingsStoreOpti
     for (const c of controllers) {
       for (const r of Array.isArray(c.robots) ? c.robots : []) {
         if (Array.isArray(r.recordedPoints)) {
-          pointsWrites.push({ path: getPointsPath(c.id, r.id), json: JSON.stringify(r.recordedPoints) });
+          const file = getPointsPath(c.id, r.id);
+          if (unreadPoints.has(file)) {
+            if (r.recordedPoints.length === 0) continue;
+            unreadPoints.delete(file); // new points were recorded on purpose
+          }
+          pointsWrites.push({ path: file, json: JSON.stringify(r.recordedPoints) });
         }
       }
     }

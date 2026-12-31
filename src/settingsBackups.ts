@@ -29,8 +29,13 @@ function listBackups(dataDir: string): string[] {
   }
 }
 
+/** The directory with the points files of the copy `settingsCopy` (backups/points-<time>). */
+export function pointsCopyOf(settingsCopy: string): string {
+  return path.join(path.dirname(settingsCopy), path.basename(settingsCopy, ".json").replace(BACKUP_PREFIX, "points-"));
+}
+
 /**
- * Copies settings.json into backups/ unless a copy newer than `intervalMs` exists, then keeps the
+ * Copies settings.json (and the points files) into backups/ unless a copy newer than `intervalMs` exists, then keeps the
  * newest `keep` copies. `keep` 0 turns the copies off. Returns the new copy, or null.
  */
 export function backupSettings(dataDir: string, settingsPath: string, keep: number, intervalMs: number, now: number = Date.now()): string | null {
@@ -48,9 +53,13 @@ export function backupSettings(dataDir: string, settingsPath: string, keep: numb
   const target = path.join(backupDirOf(dataDir), `${BACKUP_PREFIX}${stamp(now)}.json`);
   fs.mkdirSync(backupDirOf(dataDir), { recursive: true });
   fs.copyFileSync(settingsPath, target);
+  // The points of the robots live in their own files: the copy carries them too.
+  const points = path.join(dataDir, "points");
+  if (fs.existsSync(points)) fs.cpSync(points, pointsCopyOf(target), { recursive: true });
   const all = listBackups(dataDir);
   for (const old of all.slice(0, Math.max(0, all.length - keep))) {
     try { fs.unlinkSync(path.join(backupDirOf(dataDir), old)); } catch { /* best effort */ }
+    try { fs.rmSync(pointsCopyOf(path.join(backupDirOf(dataDir), old)), { recursive: true, force: true }); } catch { /* best effort */ }
   }
   return target;
 }

@@ -6,6 +6,7 @@
 
 - **The joints a client sends with a jog are held to 20 degrees per joint,** like the ones the server solves: a jog that would swing a joint further is refused (`warnings`, `field: "jog"`) and nothing moves.
 - **A jog without joints no longer poses a model with the formula of another arm:** for a model with kinematics of its own it is refused (`warnings`, `field: "jog"`) and nothing moves. For a generic arm it is also refused when the point is out of reach, a joint would leave its range or one joint would swing more than 20 degrees.
+- **A damaged or unreadable points file is no longer replaced by an empty list:** a damaged file is set aside as `.corrupt-<time>`, one that cannot be read is left alone, nothing is written over it until points are recorded again, and the automatic copies of the settings carry the points too.
 - **Turning the base of the generic arm with a jog of 0 moves the stored position with the joints,** so the next X, Y or Z step no longer turns it back.
 - **HOME stores where the tool really is** (`src/data/homePositions.json`, computed with the kinematics of each model), not 0, 0, 0, so a client that adds its step to the stored position no longer swings the arm. A relative step back toward the range is accepted when the home pose of a large arm is already beyond the absolute limit.
 - **A WebSocket frame that breaks the protocol can no longer end the server,** also before signing in, on `/ws` and on the twin relay (`/api/twin/ws`).
