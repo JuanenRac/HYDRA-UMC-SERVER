@@ -87,3 +87,82 @@ test("a spoken stop is carried out and its result is what is said", async () => 
     (await import("../src/runtime")).bonjour.destroy();
   }
 });
+
+test("the voice relay and the watch status answer from the data of the server", async () => {
+  let status = 200;
+  let answer: unknown = {};
+  const voice = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => { res.statusCode = status; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(answer)); });
+  });
+  // the address of the Voice UI is the one the first test loaded the module with
+  const { port } = new URL(process.env.HYDRA_UMC_VOICE_UI_URL as string);
+  await new Promise<void>((resolve) => voice.listen(Number(port), "127.0.0.1", () => resolve()));
+  const { registerAssistantRoutes } = await import("../src/routes/assistantRoutes");
+
+  let user: unknown = { username: "operator", role: "operator" };
+  const events: string[] = [];
+  let watch = true;
+  const app = express();
+  app.use(express.json());
+  registerAssistantRoutes(app, {
+    authenticate: (req: any, _res: any, next: () => void) => { req.user = user; next(); },
+    getSettings: () => ({ settings: { remoteAccess: { watch } }, controllers: [{ robots: [{ id: 3 }] }, {}] }),
+    security: { voiceOptions: () => ({}) } as any,
+    onVoiceEvent: (event) => events.push(event.event),
+    nodeState: () => "normal",
+    robotNews: () => ({ state: "live", ageS: 1 }),
+    stopAll: async () => ({ stoppedCount: 1, failedCount: 0, persisted: true }),
+  });
+  const server = http.createServer(app);
+  const base = await listen(server);
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(`${base}${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    return { status: res.status, body: (await res.json().catch(() => null)) as any };
+  };
+  const turn = { type: "voice_turn", requestId: "r2", source: "watch", transcript: "status", locale: "en-GB", options: { x: 1 }, capturedAtUtc: new Date().toISOString() };
+  const base_reply = { type: "assistant_reply", requestId: "r2", text: "Later.", level: "NOMINAL", speak: true, requiresConfirmation: false };
+
+  try {
+    for (const entities of [{}, { robot_id: "3" }, { robot_id: "9" }]) {
+      answer = { ...base_reply, intent: { name: "status", entities } };
+      const reply = await post("/api/voice/turn", turn);
+      assert.equal(reply.body.messageCode, "status_report");
+    }
+    answer = { ...base_reply, intent: { name: "query_node", entities: { node: "motor1" } } };
+    assert.equal((await post("/api/voice/turn", turn)).body.messageCode, "node_state");
+
+    assert.equal((await post("/api/voice/turn", {})).status, 400);
+    assert.equal((await post("/api/voice/confirm", {})).status, 400);
+    answer = { type: "assistant_reply" };
+    assert.equal((await post("/api/voice/turn", turn)).status, 502);
+    answer = { type: "confirmation_result", status: "confirmed", subject: "someone-else", intent: { name: "stop" } };
+    assert.ok((await post("/api/voice/confirm", { confirmationToken: "t" })).status >= 400);
+    status = 500;
+    assert.equal((await post("/api/voice/turn", turn)).status, 502);
+    assert.equal((await post("/api/voice/confirm", { confirmationToken: "t" })).status, 502);
+    status = 200;
+
+    user = {};
+    assert.equal((await post("/api/voice/confirm", { confirmationToken: "t" })).status, 403);
+    user = { username: "operator" };
+
+    const system = await (await fetch(`${base}/api/watch/system-status`)).json() as any;
+    assert.equal(system.type, "system_status");
+
+    watch = false;
+    const asWatch = { "x-hydra-client": "watch" };
+    assert.equal((await post("/api/voice/turn", turn, asWatch)).status, 404);
+    assert.equal((await post("/api/voice/confirm", { confirmationToken: "t" }, asWatch)).status, 404);
+    assert.equal((await fetch(`${base}/api/watch/system-status`, { headers: asWatch })).status, 404);
+
+    await new Promise((resolve) => voice.close(resolve));
+    voice.closeAllConnections();
+    assert.equal((await post("/api/voice/turn", turn)).status, 503);
+    assert.equal((await post("/api/voice/confirm", { confirmationToken: "t" })).status, 503);
+    assert.ok(events.includes("turn"));
+  } finally {
+    server.close();
+    voice.close();
+  }
+});
