@@ -158,12 +158,9 @@ export function registerAdminRoutes(app: express.Express, deps: AdminRouteDeps):
         return res.status(refusal.status).json({ error: refusal.error, code: refusal.code });
       }
     }
-    if (port !== undefined && port !== null) {
-      const portNum = Number(port);
-      if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
-        return res.status(400).json({ error: "port must be an integer between 1 and 65535" });
-      }
-      saveServerConfig({ ...loadServerConfig(), port: portNum });
+    const portNum = port === undefined || port === null ? undefined : Number(port);
+    if (portNum !== undefined && (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535)) {
+      return res.status(400).json({ error: "port must be an integer between 1 and 65535" });
     }
     // The key of the signed release of the global stop travels once, from the administrator to this server: never over plain HTTP from another machine.
     if (typeof req.body?.safety?.globalStopKey === "string" && !req.secure && loopbackCallerProblem(req.socket.remoteAddress, req.headers) !== null) {
@@ -192,6 +189,8 @@ export function registerAdminRoutes(app: express.Express, deps: AdminRouteDeps):
         throw error;
       }
     }
+    // Saved once everything else was accepted: a refused request leaves the port as it was.
+    if (portNum !== undefined) saveServerConfig({ ...loadServerConfig(), port: portNum });
     if (security_result && req.body.auth?.serviceIdentity !== undefined) {
       audit?.record({
         type: "service-identity-options", outcome: "ok", userId: (req as any).user?.id, username: (req as any).user?.username, ip: req.ip,

@@ -259,6 +259,8 @@ export class DispatcherExecutor {
     } catch (error) {
       this.failures += 1;
       log(`[job-executor] the assigned jobs could not be read (${error instanceof Error ? error.message : "unknown error"}); ${this.failures} in a row`);
+      // The time limit and the end of the runs this server started do not depend on the dispatcher answering.
+      for (const run of [...this.runs.values()]) await this.follow(run, this.deps.now(), report);
       return report;
     }
     this.failures = 0;

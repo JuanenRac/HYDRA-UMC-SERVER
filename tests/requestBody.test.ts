@@ -30,7 +30,7 @@ async function serve(app: express.Express, run: (url: string) => Promise<void>):
 
 test("only a non-empty object with a list of controllers can replace the settings tree", () => {
   assert.equal(settingsPayloadProblem(tree), null);
-  assert.equal(settingsPayloadProblem({ serverName: "cell" }), null);
+  assert.notEqual(settingsPayloadProblem({ serverName: "cell" }), null);
   for (const bad of [undefined, null, "text", 7, [], [tree], {}, { controllers: "all" }, { controllers: [null] }, { controllers: [[]] }]) {
     assert.notEqual(settingsPayloadProblem(bad), null, JSON.stringify(bad) ?? "undefined");
   }

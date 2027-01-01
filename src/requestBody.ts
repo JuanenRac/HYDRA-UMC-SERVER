@@ -70,6 +70,7 @@ export function settingsPayloadProblem(payload: unknown): string | null {
   const plain = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
   if (!plain(payload) || Object.keys(payload).length === 0) return "the body must be the settings tree, a JSON object sent as application/json";
   const controllers = payload.controllers;
-  if (controllers !== undefined && !(Array.isArray(controllers) && controllers.every(plain))) return "controllers must be a list of objects";
+  // A tree without the list would erase every robot; emptying it is said with an empty list.
+  if (!(Array.isArray(controllers) && controllers.every(plain))) return "controllers must be a list of objects";
   return null;
 }

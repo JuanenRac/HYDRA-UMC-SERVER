@@ -63,7 +63,7 @@ import { applyNewInstallTlsDefault } from "./newInstallTls";
 import { resolveMqttMode, type MqttBridge } from "./mqttBridge";
 import { startMqttBridge } from "./mqttStart";
 import { StopState, bridgeFetcher, holdsBack } from "./stopState";
-import { persistGlobalStop, readGlobalStop, clearGlobalStop, loadExecutorAttempts, saveExecutorAttempts } from "./restartSafety";
+import { persistGlobalStop, readGlobalStop, settleRestartedPlayback, clearGlobalStop, loadExecutorAttempts, saveExecutorAttempts } from "./restartSafety";
 import { upstreamHeaders } from "./upstreamAuth";
 import { readSecret } from "./mqttBridge";
 import { startBle } from "./ble/start";
@@ -99,6 +99,8 @@ import { makeReadOnlyGate } from "./readOnlyMode";
 import { registerConnectionRoutes } from "./routes/connectionRoutes";
 import { registerLivenessRoutes } from "./routes/livenessRoutes";
 import { makeBridgeGatewayGate, registerBridgeRoutes } from "./routes/bridgeRoutes";
+import { holdMotionState, NodeHolds, type NodeStopConfig } from "./nodeStop";
+import { registerNodeStopRoutes } from "./routes/nodeStopRoutes";
 import { BridgeGateway, resolveGatewaySettings } from "./bridgeGateway";
 import { allSettingsMessages, BRIDGE_NAMES, type BridgesFile } from "./bridgeSettings";
 import { BridgeSettingsSigner } from "./bridgeSettingsSigning";
@@ -371,12 +373,22 @@ async function startServer() {
   // Tells the clients that opted in (schema 2) who controls which robot, after a claim, a release or an arming changed.
   const onClaimsChanged = () => hub.broadcastClaims(listClaims(getSettings(), isReservationActive, (id) => arming.expiresAt(id)));
 
+  // The nodes a watchdog asked to stop (data/node-holds.json), see src/nodeStop.ts.
+  const nodeHolds = new NodeHolds(dataPath, industrialLog);
+
   async function applySettingsUpdate(payload: any, originatorWs?: WebSocket): Promise<{ robotId: unknown; requested: number; applied: number }[]> {
     // Robot ids are global: a tree that would repeat an id (one that was not already repeated) is refused before anything is stored or broadcast.
     const added = newRobotIdConflicts(getSettings(), payload);
     if (added.length > 0) {
       industrialLog(`[ROBOT-IDS] settings refused: robot id(s) ${added.map((c) => `${c.robotId} (controllers: ${c.controllers.join(", ")})`).join("; ")} would be used by more than one robot.`);
       throw new RobotIdDuplicatedError(added);
+    }
+    // With the global stop on, or on a robot that is disabled or held with its node, the tree does not move anything or switch any output.
+    const latched = security.globalStopLatched() && stopState.snapshot().software === "stopped";
+    const kept = holdMotionState(getSettings(), payload, (robot) => (nodeHolds.holdsRobot(robot.id) ? "node" : latched || robot.enabled === false ? "motion" : null));
+    if (kept.length > 0) {
+      industrialLog(`[SETTINGS] the motion state of robot(s) ${kept.join(", ")} was kept: they are stopped, disabled or held.`);
+      audit.record({ type: "settings-motion-held", outcome: "refused", detail: { robots: kept.join(",") } });
     }
     // A heated-bed target above the limit of its model is lowered to the limit before it is stored or broadcast.
     const clamped = safety.clampTemperatures(payload);
@@ -397,6 +409,11 @@ async function startServer() {
   // (like every existing one in data/settings.json) get their own
   // stream serve process without needing a fresh settings save first.
   reconcileCameraProcesses(getSettings());
+
+  // No playback survives a restart: nothing is shown as running that nobody is moving. A node held before it stays held.
+  const settled = settleRestartedPlayback(getSettings());
+  if (settled.length > 0) industrialLog(`[PLAYBACK] robot(s) ${settled.join(", ")} were playing when the server stopped: they are shown stopped now.`);
+  for (const controller of getSettings()?.controllers ?? []) for (const robot of controller.robots ?? []) if (nodeHolds.holdsRobot(robot.id)) robot.enabled = false;
 
   // Ids repeated by a configuration of an older version: the server starts, the routes by those ids answer 409 (see src/robotIds.ts) and the log says so.
   for (const line of ambiguousRobotLogLines(getSettings())) industrialLog(line);
@@ -508,6 +525,7 @@ async function startServer() {
     onClaimsChanged,
     broadcastCommandLifecycle: (event) => hub.broadcastCommandLifecycle(event),
     robotEnableAllowed: () => security.robotEnableAllowed(),
+    heldByNode: (robotId) => nodeHolds.holdsRobot(robotId),
     // A global stop is also announced on the MQTT bridge only when an administrator allowed it (safety.publishGlobalStop, off by default).
     announceGlobalStop: () => (security.globalStopPublished() ? mqttBridge?.publishSafety("SAFE_STOP", "global stop", security.globalStopKeyFile()) ?? false : undefined),
     announceGlobalStopReleased: () => (security.globalStopPublished() ? mqttBridge?.publishSafety("READY", "global stop released", security.globalStopKeyFile()) ?? false : false),
@@ -546,7 +564,13 @@ async function startServer() {
     getBridgeSettings: (prefix) => allSettingsMessages((loadServerConfig() as { bridges?: BridgesFile }).bridges, bridgeSettingsSigner, prefix),
     log: industrialLog,
   });
+  registerNodeStopRoutes(app, {
+    authenticate, requireAdmin, holds: nodeHolds, getSettings, stopServerPlayback, queueSettingsWrite, broadcastRobotDelta, industrialLog, audit,
+    config: () => (loadServerConfig() as { nodeStop?: NodeStopConfig }).nodeStop,
+    physicalStop: () => stopState.snapshot().physical,
+  });
   registerBridgeRoutes(app, {
+    motionLatched: () => security.globalStopLatched() && stopState.snapshot().software === "stopped",
     authenticate, requireOperator, bridgeGatewayGate: makeBridgeGatewayGate(() => security.bridgeGatewayEnabled()), gateway: bridgeGateway, audit,
   });
 

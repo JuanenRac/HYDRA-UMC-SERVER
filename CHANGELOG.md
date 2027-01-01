@@ -8,10 +8,31 @@
 
 ### Added
 
+- **Stop and state of one node**, for a watchdog: `GET /api/robots/{node}/state`, `POST /api/robots/{node}/hold` and
+  `POST /api/robots/{node}/release` (administrator), for the nodes listed in `nodeStop.robots`. A node is `held` only when
+  its robots are stopped and disabled, the hold is on disk and the emergency stop reads latched (`nodeStop.confirm:
+  "server"` drops the last condition).
 - **A jog can carry the position of the tool** (`params.position` with `x`, `y` and `z`), sent together with the joints. For a model whose kinematics only the client has, the stored position is then that one.
 
 ### Fixed
 
+- With the global stop on, a machine bridge only takes `stop`, `pause` and `status` (`423` for the rest).
+- With the global stop on, or on a disabled or held robot, a whole-tree settings write no longer changes position, joints,
+  valves, pumps or playback.
+- `pause` on a robot that is not playing no longer marks it as running (the pause flag is still recorded).
+- After a restart, a playback that was running is shown as stopped.
+- `joints` outside the range of the model (`422`) or on a running robot (`409`) is refused.
+- The time limit of a dispatched job holds while the job dispatcher does not answer.
+- A settings tree without `controllers` is refused instead of erasing every robot.
+- A write left pending on disk is no longer restored over newer settings or points at the next start.
+- With trusted networks on, firmware flashing over CAN, the two camera routes of an administrator and the release of a
+  node are refused from outside.
+- Two update requests at once no longer launch two installers.
+- Five contract checks no longer pass when the server under test dies.
+- The API description accepts registering an Android phone and no longer requires the port to change an option.
+- A null point in a trajectory stops the playback instead of ending the server.
+- Saving an option keeps what was added to the configuration file by hand.
+- A refused change of options no longer leaves the new port or the dispatcher and orchestrator files written.
 - **The home positions of the models match the 3D model again:** the sign of Y, and for the UR arms also X, follows the kinematics HYDRA-UMC-STUDIO now uses, so a HOME no longer stores a mirrored position.
 
 ## [0.8.4.2] - A spoken stop is carried out, also from outside

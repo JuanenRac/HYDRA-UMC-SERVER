@@ -20,7 +20,7 @@ import { excessiveJointStep, homeFor, homePositionFor, jointOutOfRange, resolveH
 import { ifMatchAgrees, robotRevision } from "../serverPolicy";
 import { unknownToolLogLine } from "../urtcTools";
 import { applyTableMove, planTableMove, type TablePlan } from "../tableCommand";
-import { EDIT_COMMANDS, cleanPoints, editAffectedIds, planRobotEdit } from "../robotEdit";
+import { EDIT_COMMANDS, cleanPoints, editAffectedIds, isPlaying, planRobotEdit } from "../robotEdit";
 import { emitPush } from "../pushNotifications";
 import { acceptedEvent, commandOperation, correlationFor, newOperationId, type CommandLifecycleEvent } from "../commandLifecycle";
 
@@ -72,6 +72,8 @@ export interface CommandRouteDeps {
   announceGlobalStopReleased?: (reason: string) => boolean;
   /** Told when the global stop is applied (true) and when an administrator releases it (false), for the one stop state the apps show (stopState.ts). Never able to break the stop. */
   onGlobalStopChanged?: (stopped: boolean) => void;
+  /** Whether the robot belongs to a node that is held (src/nodeStop.ts): only the release of the node brings it back. */
+  heldByNode?: (robotId: number) => boolean;
   /** The guard of the administrator-only routes. */
   requireAdmin?: Middleware;
   /** Tells the clients that opened the WebSocket with remoteApiVersion=2 what became of a command (a CommandLifecycleEvent). */
@@ -396,6 +398,10 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       }
     }
 
+    if (command === "enable" && deps.heldByNode?.(robotId)) {
+      return res.status(423).json({ error: `robot ${robotId} is held with its node: release the node first`, code: "node-held", robotId });
+    }
+
     // A disabled robot refuses everything except what makes it safer (or brings it back).
     if (!WORKS_ON_A_DISABLED_ROBOT.has(command)) {
       const disabledId = affectedIds.find((id) => {
@@ -502,6 +508,12 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
       });
       const plan = planRobotEdit(command, params, { robot: targetRobot, siblingIds });
       if (!plan.ok) return res.status(plan.status).json({ error: plan.error, code: plan.code });
+      // Joints are held to the range of the model and never written under a running playback.
+      if (command === "joints") {
+        if (isPlaying(targetRobot)) return res.status(409).json({ error: "the robot is running: stop it first", code: "robot-running" });
+        const outside = jointOutOfRange(plan.patch.joints as any, homeFor(targetRobot.model).limits);
+        if (outside) return res.status(422).json({ error: `${outside} is outside the range of this model`, code: "joint-out-of-range" });
+      }
       editPatch = plan.patch;
     }
 
@@ -624,7 +636,9 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
               startServerPlayback(robot.id);
               break;
             case "pause":
-              robot.playbackState = { ...robot.playbackState, isPlaying: true, playing: true, isPaused: requestedPause, paused: requestedPause, requestPause: requestedPause, requestStop: false, isFinished: false, finished: false };
+              // A pause never marks an idle robot as running: it would stay locked until someone pressed stop.
+              const running = Boolean(robot.playbackState?.isPlaying || robot.playbackState?.playing);
+              robot.playbackState = { ...robot.playbackState, isPlaying: running, playing: running, isPaused: requestedPause, paused: requestedPause, requestPause: requestedPause, requestStop: false, isFinished: false, finished: false };
               patch = { playbackState: robot.playbackState };
               break;
             case "jog": {

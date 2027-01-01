@@ -1343,11 +1343,14 @@ export interface SecurityConfigOptions {
 
 export class SecurityConfig {
   private file: SecurityFile;
+  /** The text of the file as it was last read: a change made by hand since then is read again before a change is merged over it. */
+  private seen: string;
   /** A MAVLink signing option was saved since this server started: the bridge picks it up on its next start. */
   private mavlinkTouched = false;
 
   constructor(private options: SecurityConfigOptions) {
     this.file = options.load();
+    this.seen = JSON.stringify(this.file);
   }
 
   /** The limiter settings in force right now (read by src/auth.ts on every request, so a change applies at once). */
@@ -1857,6 +1860,10 @@ export class SecurityConfig {
   /** Applies a change asked for by an administrator; returns the new state and the warnings to show. */
   update(patch: any, actor: string): { snapshot: SecuritySnapshot; warnings: string[]; appliesOnRestart: boolean } {
     const warnings: string[] = [];
+    const onDisk = this.options.load();
+    if (JSON.stringify(onDisk) !== this.seen) this.file = onDisk;
+    // The files of other programs are written only once the whole request has been accepted.
+    const externalWrites: (() => void)[] = [];
     const next: SecurityFile = { ...this.file, tls: this.file.tls ? { ...this.file.tls } : undefined, ble: this.file.ble ? { ...this.file.ble } : undefined, mqtt: this.file.mqtt ? { ...this.file.mqtt } : undefined, voice: this.file.voice ? { ...this.file.voice } : undefined, mavlink: this.file.mavlink ? { ...this.file.mavlink } : undefined, robots: this.file.robots ? { ...this.file.robots } : undefined, connections: this.file.connections ? { ...this.file.connections } : undefined, ingest: this.file.ingest ? { ...this.file.ingest } : undefined, health: this.file.health ? { ...this.file.health } : undefined, ecosystemHealth: this.file.ecosystemHealth ? { ...this.file.ecosystemHealth } : undefined, nodeHealth: this.file.nodeHealth ? { ...this.file.nodeHealth } : undefined, twinRelay: this.file.twinRelay ? { ...this.file.twinRelay } : undefined, infoTickets: this.file.infoTickets ? { ...this.file.infoTickets } : undefined, deviceTokens: this.file.deviceTokens ? { ...this.file.deviceTokens } : undefined, updateCheck: this.file.updateCheck ? { ...this.file.updateCheck } : undefined, discovery: this.file.discovery ? { ...this.file.discovery } : undefined, maintenance: this.file.maintenance ? { ...this.file.maintenance } : undefined, atc: this.file.atc ? { ...this.file.atc } : undefined, detectionHef: this.file.detectionHef ? { ...this.file.detectionHef } : undefined, presence: this.file.presence ? { ...this.file.presence } : undefined, bridgeGateway: this.file.bridgeGateway ? { ...this.file.bridgeGateway } : undefined, push: this.file.push ? { ...this.file.push } : undefined, trustedNetworks: this.file.trustedNetworks ? { ...this.file.trustedNetworks } : undefined, rul: this.file.rul ? { ...this.file.rul } : undefined, safety: this.file.safety ? { ...this.file.safety } : undefined, jobDispatcher: this.file.jobDispatcher ? { ...this.file.jobDispatcher } : undefined, orchestrator: this.file.orchestrator ? { ...this.file.orchestrator } : undefined };
     let appliesOnRestart = false;
     const log = this.options.log ?? (() => undefined);
@@ -2560,11 +2567,14 @@ export class SecurityConfig {
         if (typeof orch.retryServer !== "boolean") throw new SecurityConfigError(400, "orchestrator.retryServer must be true or false");
         const configFile = resolveOrchestratorConfigFile(this.options.env.orchestratorConfig, this.file);
         if (configFile === "") throw new SecurityConfigError(409, "the configuration file of the orchestrator is not set on this server (HYDRA_UMC_ORCHESTRATOR_CONFIG or orchestrator.configFile); the option cannot be changed here");
-        try {
-          writeRetryServer(configFile, orch.retryServer);
-        } catch (error) {
-          throw new SecurityConfigError(409, error instanceof OrchestratorConfigError ? error.message : "the configuration file of the orchestrator could not be written");
-        }
+        const retryServer = orch.retryServer;
+        externalWrites.push(() => {
+          try {
+            writeRetryServer(configFile, retryServer);
+          } catch (error) {
+            throw new SecurityConfigError(409, error instanceof OrchestratorConfigError ? error.message : "the configuration file of the orchestrator could not be written");
+          }
+        });
         next.orchestrator = { ...(next.orchestrator ?? {}), retryServer: orch.retryServer };
         appliesOnRestart = true;
         if (!orch.retryServer) warnings.push("orchestrator_stop_retry_off");
@@ -2652,11 +2662,13 @@ export class SecurityConfig {
           stopAckTimeoutSeconds: rp.stopAckTimeoutSeconds ?? current.stopAckTimeoutSeconds,
         };
         // The file first: if it cannot be written nothing is saved here, so the two never disagree about a change that was refused.
-        try {
-          writeReplanOptions(configFile, wanted);
-        } catch (error) {
-          throw new SecurityConfigError(409, error instanceof DispatcherConfigError ? error.message : "the configuration file of the dispatcher could not be written");
-        }
+        externalWrites.push(() => {
+          try {
+            writeReplanOptions(configFile, wanted);
+          } catch (error) {
+            throw new SecurityConfigError(409, error instanceof DispatcherConfigError ? error.message : "the configuration file of the dispatcher could not be written");
+          }
+        });
         merged.replan = { ...wanted };
         replanWritten = true;
         if (wanted.allowUnconfirmed) warnings.push("replan_unconfirmed_allowed");
@@ -2738,8 +2750,10 @@ export class SecurityConfig {
         throw new SecurityConfigError(500, "The global stop key file could not be written; nothing was changed");
       }
     }
+    for (const write of externalWrites) write();
     this.options.save(next);
     this.file = next;
+    this.seen = JSON.stringify(this.options.load());
     // the file is on disk and the settings are saved: now the dispatcher is asked to read it (the answer comes later)
     if (replanWritten) this.options.afterReplanWritten?.();
     if (patch.bridges !== undefined) this.options.afterBridgesWritten?.();

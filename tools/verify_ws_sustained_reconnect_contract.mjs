@@ -146,8 +146,11 @@ async function main() {
     );
   } finally {
     if (child) {
-      child.kill();
-      await new Promise((resolve) => child.once("exit", resolve));
+      // a server that already died never says "exit" again: waiting for it would end with code 0
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await new Promise((resolve) => child.once("exit", resolve));
+      }
     }
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
