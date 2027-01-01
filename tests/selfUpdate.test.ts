@@ -549,3 +549,15 @@ test("applying needs the confirmation, is audited whether it starts or is refuse
     assert.equal(status.body.job.id, started.body.id);
   } finally { done(); }
 });
+
+test("two starts at once launch one installer", async () => {
+  const { dir, done } = scratch();
+  try {
+    const m = machine(dir, { current: "0.8.1.0", previous: "0.8.0.0" }, {}, "hang");
+    const update = new SelfUpdate(m.deps);
+    const results = await Promise.allSettled([update.start("apply", "server", "a"), update.start("apply", "server", "b")]);
+    await update.idle();
+    assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+    assert.equal(m.calls.launches.length, 1);
+  } finally { done(); }
+});

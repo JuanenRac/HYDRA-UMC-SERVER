@@ -330,3 +330,14 @@ test("a dry run writes nothing down and a finished job is not started again whil
   await live.executor.pass();
   assert.deepEqual(live.started, [1], "started once");
 });
+
+test("the time limit of a run holds while the dispatcher does not answer", async () => {
+  const options: Parameters<typeof harness>[0] = { jobs: [job("j1", "arm-1")] };
+  const h = harness(options);
+  await h.executor.pass();
+  assert.deepEqual(h.started, [1]);
+  options.getThrows = true;
+  h.state.now += 10 * 24 * 3600 * 1000;
+  const report = await h.executor.pass();
+  assert.deepEqual([h.stopped, report.stopped], [[1], ["j1"]]);
+});

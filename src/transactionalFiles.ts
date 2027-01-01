@@ -57,11 +57,37 @@ async function renameWithRetry(from: string, to: string): Promise<void> {
   throw lastError;
 }
 
+/** The transactions this process is writing now: never touched by a newer one. */
+const inProgress = new Set<string>();
+
+/**
+ * Drops from the transactions left pending on disk what a newer, committed one writes again: rolled forward at the next start they would put old
+ * settings and points over the newer ones.
+ */
+function supersede(root: string, own: string, files: TxnFile[]): void {
+  const targets = new Set(files.map((file) => path.resolve(file.path)));
+  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+    const dir = path.join(root, entry.name);
+    if (!entry.isDirectory() || entry.name === own || inProgress.has(dir)) continue;
+    let older: unknown;
+    try {
+      older = JSON.parse(fs.readFileSync(path.join(dir, "manifest.json"), "utf-8")).files;
+    } catch {
+      continue;
+    }
+    if (!Array.isArray(older)) continue;
+    older.forEach((file: { target?: unknown }, index: number) => {
+      if (typeof file?.target === "string" && targets.has(path.resolve(file.target))) fs.rmSync(path.join(dir, `${index}.new`), { force: true });
+    });
+  }
+}
+
 export async function commitFiles(root: string, files: TxnFile[], hooks: TxnHooks = {}): Promise<void> {
   if (files.length === 0) return;
   const id = `${Date.now()}-${process.pid}-${crypto.randomBytes(3).toString("hex")}`;
   const dir = path.join(root, id);
   await fs.promises.mkdir(dir, { recursive: true });
+  inProgress.add(dir);
   try {
     for (let index = 0; index < files.length; index++) {
       await writeDurable(path.join(dir, `${index}.new`), files[index].content);
@@ -76,12 +102,18 @@ export async function commitFiles(root: string, files: TxnFile[], hooks: TxnHook
   } catch (error) {
     // Nothing was committed: discard the staging directory (a cut here is handled by the recovery).
     await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    inProgress.delete(dir);
     throw error;
   }
-  hooks.afterCommit?.();
-  for (let index = 0; index < files.length; index++) {
-    await renameWithRetry(path.join(dir, `${index}.new`), files[index].path);
-    hooks.afterApply?.(index);
+  try {
+    supersede(root, id, files);
+    hooks.afterCommit?.();
+    for (let index = 0; index < files.length; index++) {
+      await renameWithRetry(path.join(dir, `${index}.new`), files[index].path);
+      hooks.afterApply?.(index);
+    }
+  } finally {
+    inProgress.delete(dir);
   }
   await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => undefined);
 }

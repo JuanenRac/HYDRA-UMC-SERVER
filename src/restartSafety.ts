@@ -108,3 +108,17 @@ export function saveExecutorAttempts(dataDir: string, attempts: string[]): boole
     return false;
   }
 }
+
+/** No timer survives a restart: every robot saved as playing is set stopped (its step stays, as information). Returns their ids; changes `settings` in place. */
+export function settleRestartedPlayback(settings: any): number[] {
+  const settled: number[] = [];
+  for (const controller of settings?.controllers ?? []) {
+    for (const robot of controller.robots ?? []) {
+      const state = robot.playbackState;
+      if (!state?.isPlaying && !state?.playing) continue;
+      robot.playbackState = { ...state, isPlaying: false, playing: false, isPaused: false, paused: false, requestPause: false };
+      settled.push(robot.id);
+    }
+  }
+  return settled;
+}

@@ -119,7 +119,7 @@ export function classify(address: string | undefined, settings: TrustedNetworksS
 }
 
 /** The paths that administer the server or reach machines: never from outside while the option is on. */
-const ADMIN_PATH = /^\/api\/(admin|users|system|ecosystem\/service|integrations|upload-work|models\/submit|bridges\/[^/]+\/cmd|audit|stop-all\/release|hardware\/fram\/(erase|selftest)|telemetry\/downsample-plan|tool-arms\/reset|ops-agent|voice\/chain|(ros2-bridge|hil-bridge|droid-estop|semantic-planner|connector-hub\/gate)\/settings)(\/|$)/;
+const ADMIN_PATH = /^\/api\/(admin|users|system|ecosystem\/service|integrations|upload-work|models\/submit|bridges\/[^/]+\/cmd|audit|stop-all\/release|hardware\/fram\/(erase|selftest)|telemetry\/downsample-plan|tool-arms\/reset|hardware\/canota\/flash|camera\/discover-rtsp-path|camera\/[^/]+\/ptz|robots\/[^/]+\/release|ops-agent|voice\/chain|(ros2-bridge|hil-bridge|droid-estop|semantic-planner|connector-hub\/gate)\/settings)(\/|$)/;
 /** What a person may always do from outside, even when the policy is `view`: sign in and out, their own second factor, tickets for pictures, their phone's push token. */
 const OWN_PATH = /^\/api\/(login|logout|refresh|totp|push\/devices|camera\/ticket)(\/|$)/;
 

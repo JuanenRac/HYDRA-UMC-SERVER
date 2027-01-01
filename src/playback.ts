@@ -237,6 +237,15 @@ export function createPlayback(deps: PlaybackDeps) {
       }
 
       const rawPoint = points[step];
+      // A point that is not one (a null in a saved list) stops the playback instead of ending the server.
+      if (rawPoint === null || typeof rawPoint !== "object") {
+        console.error(`[PLAYBACK] point ${step} of robot ${robotId} is not a point: the playback is stopped`);
+        r.playbackState = { ...pb, isPlaying: false, playing: false, activeStep: -1 };
+        saveProgress();
+        broadcastRobotDelta([{ controllerId: cId, robotId, patch: { playbackState: r.playbackState } }], getSettings());
+        stopServerPlayback(robotId);
+        return;
+      }
       // Compact model-specific WORKS may store [j1, j2, j3] triplets. They
       // retain the robot's current wrist values and bypass generic IK.
       const pt = Array.isArray(rawPoint)

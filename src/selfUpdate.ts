@@ -386,26 +386,35 @@ export class SelfUpdate {
   }
 
   // ---- starting -------------------------------------------------------------------------------------------------------------------------------------------
+  private starting = false;
+
   /** Starts an update or a way back. Throws a SelfUpdateError (the status is the answer of the route) when it cannot start; otherwise returns at once with the job and carries on in the background. */
   async start(action: SelfUpdateAction, component: unknown, by: string): Promise<SelfUpdateJob> {
-    if (!isSelfUpdateComponent(component) || !validComponentName(component)) throw new SelfUpdateError(400, "component must be one of: " + Object.keys(SELF_UPDATE_COMPONENTS).join(", "));
-    const running = await this.current();
-    if (running && !["done", "failed"].includes(running.state)) throw new SelfUpdateError(409, "Another update is going on");
-    const installed = await this.deps.installed(component).catch((): Installed => ({ current: null, previous: null }));
-    const at = iso(this.now());
-    const id = (this.deps.newId ?? (() => `${this.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`))();
-    const job: SelfUpdateJob = {
-      id, action, component, state: action === "apply" ? "checking" : "applying", fromVersion: installed.current, targetVersion: action === "rollback" ? installed.previous : null,
-      startedAt: at, updatedAt: at, error: null, detail: "", outFile: path.join(this.folder, `${id}.out`), packageName: "", log: [], by,
-    };
-    if (action === "rollback" && installed.previous === null) throw new SelfUpdateError(409, "There is no earlier release to go back to");
-    this.job = job;
-    this.loaded = true;
-    this.move(job.state, action === "apply" ? "looking for the newest signed release" : `going back to ${installed.previous ?? ""}`);
-    this.pipeline = (action === "apply" ? this.runApply(component, installed) : this.runRollback(component)).catch((error: unknown) => {
-      this.finish("failed", error instanceof SelfUpdateError && error.status === 413 ? "package_too_large" : "start_failed", String((error as Error)?.message ?? error));
-    });
-    return job;
+    // The turn is taken before the first wait: two requests at once must not both launch an installer.
+    if (this.starting) throw new SelfUpdateError(409, "Another update is going on");
+    this.starting = true;
+    try {
+      if (!isSelfUpdateComponent(component) || !validComponentName(component)) throw new SelfUpdateError(400, "component must be one of: " + Object.keys(SELF_UPDATE_COMPONENTS).join(", "));
+      const running = await this.current();
+      if (running && !["done", "failed"].includes(running.state)) throw new SelfUpdateError(409, "Another update is going on");
+      const installed = await this.deps.installed(component).catch((): Installed => ({ current: null, previous: null }));
+      const at = iso(this.now());
+      const id = (this.deps.newId ?? (() => `${this.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`))();
+      const job: SelfUpdateJob = {
+        id, action, component, state: action === "apply" ? "checking" : "applying", fromVersion: installed.current, targetVersion: action === "rollback" ? installed.previous : null,
+        startedAt: at, updatedAt: at, error: null, detail: "", outFile: path.join(this.folder, `${id}.out`), packageName: "", log: [], by,
+      };
+      if (action === "rollback" && installed.previous === null) throw new SelfUpdateError(409, "There is no earlier release to go back to");
+      this.job = job;
+      this.loaded = true;
+      this.move(job.state, action === "apply" ? "looking for the newest signed release" : `going back to ${installed.previous ?? ""}`);
+      this.pipeline = (action === "apply" ? this.runApply(component, installed) : this.runRollback(component)).catch((error: unknown) => {
+        this.finish("failed", error instanceof SelfUpdateError && error.status === 413 ? "package_too_large" : "start_failed", String((error as Error)?.message ?? error));
+      });
+      return job;
+    } finally {
+      this.starting = false;
+    }
   }
 
   private async runApply(component: SelfUpdateComponent, installed: Installed): Promise<void> {

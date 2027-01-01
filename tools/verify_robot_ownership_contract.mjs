@@ -319,8 +319,11 @@ async function main() {
     console.log("SERVER_ROBOT_OWNERSHIP_CONTRACT=PASS unclaimed=1 claim=1 blocked=1 stop_exception=1 own_command=1 contested_claim=1 non_owner_release=1 forced_override=1 release=1 idempotent_release=1 expiry=1 reservation_history=6 combined_sibling_claim=1");
   } finally {
     if (child) {
-      child.kill();
-      await new Promise((resolve) => child.once("exit", resolve));
+      // a server that already died never says "exit" again: waiting for it would end with code 0
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await new Promise((resolve) => child.once("exit", resolve));
+      }
     }
     await rm(temporaryDirectory, { recursive: true, force: true });
   }

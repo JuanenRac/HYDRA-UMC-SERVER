@@ -66,10 +66,12 @@ export const bodyErrorHandler: express.ErrorRequestHandler = (error, _req, res, 
  * Why a document cannot replace the settings tree, or null when it can. A write replaces the whole tree, so a request without a JSON body
  * (a missing Content-Type), an empty object, a list or a bare value would erase every controller and robot.
  */
-export function settingsPayloadProblem(payload: unknown): string | null {
+export function settingsPayloadProblem(payload: unknown, current?: unknown): string | null {
   const plain = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
   if (!plain(payload) || Object.keys(payload).length === 0) return "the body must be the settings tree, a JSON object sent as application/json";
   const controllers = payload.controllers;
-  if (controllers !== undefined && !(Array.isArray(controllers) && controllers.every(plain))) return "controllers must be a list of objects";
+  // A tree without the list would erase every robot that is stored; emptying it is said with an empty list.
+  const stored = plain(current) && Array.isArray(current.controllers) ? current.controllers.length : 0;
+  if (controllers === undefined ? stored > 0 : !(Array.isArray(controllers) && controllers.every(plain))) return "controllers must be a list of objects";
   return null;
 }

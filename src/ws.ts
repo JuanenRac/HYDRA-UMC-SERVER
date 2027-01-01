@@ -356,7 +356,7 @@ export function attachWebSocketServer(
               return;
             }
             // The same shape as the REST write asks: a message that is not a settings tree would erase it.
-            const problem = settingsPayloadProblem(msg.payload);
+            const problem = settingsPayloadProblem(msg.payload, getSettings());
             if (problem) {
               ws.send(JSON.stringify({ error: problem }));
               return;

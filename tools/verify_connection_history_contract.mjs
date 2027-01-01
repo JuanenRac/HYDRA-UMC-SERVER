@@ -200,8 +200,11 @@ async function main() {
     console.log("SERVER_CONNECTION_HISTORY_CONTRACT=PASS closed_shape=1 no_secret=1 sessions_counted=1 stranger_unnamed=1 own_entries_only=1 address_off_by_default=1 address_admin_only=1");
   } finally {
     if (child) {
-      child.kill();
-      await new Promise((resolve) => child.once("exit", resolve));
+      // a server that already died never says "exit" again: waiting for it would end with code 0
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await new Promise((resolve) => child.once("exit", resolve));
+      }
     }
     await rm(temporaryDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }

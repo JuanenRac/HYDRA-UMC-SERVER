@@ -58,7 +58,7 @@ export function registerSettingsRoutes(app: express.Express, deps: SettingsRoute
   async function save(req: any, res: any) {
     try {
       const payload = req.body;
-      const problem = settingsPayloadProblem(payload);
+      const problem = settingsPayloadProblem(payload, loadFullSettingsFromDisk());
       if (problem) return res.status(400).json({ error: problem });
       const clamped = (await applySettingsUpdate(payload)) || [];
       const revision = settingsRevision(loadFullSettingsFromDisk());

@@ -523,6 +523,25 @@ already are for two browser tabs open to the same server.
 
 Off by default. It is switched by `HYDRA_UMC_READ_ONLY` (`1`, `true`, `on`, `yes` on; any other value off, and then Server Admin cannot change it) or, without the variable, by Server Admin > Security (`PUT /api/admin/server-config` with `{ "robots": { "readOnly": true } }`, answered with the warning `server_read_only_on`; the change is logged and applies at once). It is read on every request. With it on the server shows its robots and data and changes nothing, for every account and every app. A request that writes (any method but `GET`, `HEAD` and `OPTIONS`) is answered before it reaches a route with `423` and `{"error": "...", "code": "server-read-only"}`, and the WebSocket message that overwrites the settings gets the same body. These go on: reading, the sign-in, the renewal and the sign-out (`/api/login`, `/api/refresh`, `/api/logout`), the tickets of the cameras and of the information routes, `POST /api/stop-all`, and a robot command that is `stop` or `disable`. Nothing is lost: the apps tell the person why the order was not sent, and the stop is never held back.
 
+### Stop and state of one node
+
+For a watchdog that must know a cell no longer moves before it gives its work to another one. Off until the nodes are
+listed in `data/server-config.json`:
+
+```json
+{ "nodeStop": { "robots": { "cell-a": [1, 2] }, "confirm": "physical" } }
+```
+
+- `GET /api/robots/{node}/state` (signed in): `{ "node", "state" }`, where `state` is `running`, `stopping`, `held` or
+  `unknown` (a listed robot does not exist, or the hold could not be saved). A node that is not listed answers `404`.
+- `POST /api/robots/{node}/hold` (signed in): stops the robots, switches their valves and pumps off and disables them.
+  It is kept across restarts in `data/node-holds.json`; a held robot cannot be enabled on its own.
+- `POST /api/robots/{node}/release` (administrator): ends the hold and enables what it had disabled. Nothing restarts.
+
+`held` needs the robots stopped and disabled, the hold on disk and, with `confirm: "physical"` (default), the emergency
+stop read as latched (`safety.estopWatchMs`). With `confirm: "server"` the server answers for what it commands itself,
+which is not a reading of the motors.
+
 ## 2d. Model submissions: `/api/models*` (server side of HYDRA-UMC-EDITOR-URDF)
 
 The server-side counterpart to [HYDRA-UMC-EDITOR-URDF](https://github.com/JuanenRac/HYDRA-UMC-EDITOR-URDF)'s

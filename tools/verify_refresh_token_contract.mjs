@@ -184,8 +184,11 @@ async function main() {
     console.log("SERVER_REFRESH_TOKEN_CONTRACT=PASS login_issues_refresh_token=1 refresh_mints_new_access_token=1 refresh_rotates=1 rotated_away_token_dead=1 garbage_refused=1 missing_body_400=1 password_change_revokes=1 logout_revokes=1 logout_noop=1");
   } finally {
     if (child) {
-      child.kill();
-      await new Promise((resolve) => child.once("exit", resolve));
+      // a server that already died never says "exit" again: waiting for it would end with code 0
+      if (child.exitCode === null && child.signalCode === null) {
+        child.kill();
+        await new Promise((resolve) => child.once("exit", resolve));
+      }
     }
     await rm(temporaryDirectory, { recursive: true, force: true });
   }
