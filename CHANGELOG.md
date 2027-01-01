@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A jog can carry the position of the tool** (`params.position` with `x`, `y` and `z`), sent together with the joints. For a model whose kinematics only the client has, the stored position is then that one.
+
+### Fixed
+
+- **The home positions of the models match the 3D model again:** the sign of Y, and for the UR arms also X, follows the kinematics HYDRA-UMC-STUDIO now uses, so a HOME no longer stores a mirrored position.
+
 ## [0.8.4.2] - A spoken stop is carried out, also from outside
 
 - The README figures state the current number of automated tests.
