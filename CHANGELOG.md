@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Security
+
+- **A test no longer carries a camera password that was really in use:** it is replaced by a made-up one. The old value stays in the history of the repository, so the password must be changed on the camera.
+
 ### Added
 
 - **A jog can carry the position of the tool** (`params.position` with `x`, `y` and `z`), sent together with the joints. For a model whose kinematics only the client has, the stored position is then that one.

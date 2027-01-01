@@ -86,9 +86,9 @@ test("computeDeviceArg", async (t) => {
       rtspPort: 8554,
       rtspPath: "/profile0",
       ipUsername: "admin",
-      ipPassword: "admin123456",
+      ipPassword: "ExamplePw12",
     });
-    assert.equal(arg, "rtsp://admin:admin123456@192.168.0.203:8554/profile0");
+    assert.equal(arg, "rtsp://admin:ExamplePw12@192.168.0.203:8554/profile0");
   });
   await t.test("omits the auth segment entirely when no credentials are set", () => {
     assert.equal(computeDeviceArg({ sourceType: "ip", ipHost: "10.0.0.5", rtspPort: 554, rtspPath: "/live" }), "rtsp://10.0.0.5:554/live");
@@ -135,7 +135,7 @@ test("cameraFingerprint", async (t) => {
     () => {
       const a = cameraFingerprint({
         sourceType: "usb", hardwareSource: "USB_DEV_0",
-        ipHost: "192.168.0.203", ipUsername: "admin", ipPassword: "admin123456", rtspPort: 8554, rtspPath: "/profile0",
+        ipHost: "192.168.0.203", ipUsername: "admin", ipPassword: "ExamplePw12", rtspPort: 8554, rtspPath: "/profile0",
       });
       const b = cameraFingerprint({
         sourceType: "usb", hardwareSource: "USB_DEV_0",
