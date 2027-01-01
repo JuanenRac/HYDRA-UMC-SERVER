@@ -124,6 +124,9 @@ const MAX_OUTPUT_INDEX = 7;
 const validOutputIndex = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_OUTPUT_INDEX;
 
+// Far beyond the reach of any arm (mm): a tool position a client sends outside it is not a position.
+const MAX_TOOL_POSITION = 100000;
+
 export function registerCommandRoutes(app: express.Express, deps: CommandRouteDeps): {
   runCommand: (req: any, res: any) => Promise<unknown>;
   stopAll: (user: any, ip: string | undefined) => Promise<{ success: boolean; stoppedCount: number; failedCount: number; persisted: boolean; announced?: boolean; robots: unknown[] }>;
@@ -745,6 +748,13 @@ export function registerCommandRoutes(app: express.Express, deps: CommandRouteDe
                   // to the old place and turn the arm back.
                   if (hasValidJoints && !isAbsolute && params.amount === 0 && !homeFor(robot.model).listed) {
                     Object.assign(robot.pos, genericPosition(robot.joints));
+                  }
+                  // Where the client's joints put the tool, for a model only the client has the kinematics of: adding
+                  // the amount to the stored position would keep an old place after the base or the posture changed.
+                  const at = params?.position;
+                  if (hasValidJoints && homeFor(robot.model).listed && at && typeof at === "object"
+                    && ["x", "y", "z"].every((k) => typeof at[k] === "number" && Number.isFinite(at[k]) && Math.abs(at[k]) <= MAX_TOOL_POSITION)) {
+                    Object.assign(robot.pos, { x: at.x, y: at.y, z: at.z });
                   }
                   patch = { pos: robot.pos, joints: robot.joints };
                 } else if (target === "xytable" && robot.hasXYTable && robot.xyTable) {

@@ -335,6 +335,11 @@ a separate one.
   precisely because it doesn't require the admin role a full settings
   overwrite now does.
 
+  A jog of the arm may also bring `joints` (`j1`..`j6`, solved by the client) and, with them,
+  `position` (`x`, `y`, `z` in mm): where those joints put the tool. For a model the server has no
+  kinematics of, that position is stored instead of the old one plus `amount`. Send it whenever the
+  joints change the position, including a turn of the base sent with `amount: 0`.
+
   The claim check covers every robot the command will touch: a combined
   sibling claimed by another account rejects the whole group command with
   `409` (except `"stop"`). An unknown `command` is rejected with `400`. A
