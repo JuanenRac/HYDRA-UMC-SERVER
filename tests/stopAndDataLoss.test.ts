@@ -192,7 +192,7 @@ test("a write left pending is not rolled forward over a newer one", async () => 
 });
 
 test("a tree without its list of controllers cannot replace the settings", () => {
-  assert.notEqual(settingsPayloadProblem({ serverName: "cell" }), null);
+  assert.notEqual(settingsPayloadProblem({ serverName: "cell" }, settingsTree()), null);
   assert.equal(settingsPayloadProblem({ controllers: [] }), null);
 });
 
