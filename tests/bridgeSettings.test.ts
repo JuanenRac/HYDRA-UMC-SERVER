@@ -33,8 +33,9 @@ test("every switch starts at its conservative value; what moves hardware is off"
   assert.equal(s.amr.publishOpcua.value, false);
   assert.equal(s.amr.zoneInterlock.value, false);
   assert.equal(s.amr.zoneUnknown.value, "pause");
-  assert.equal(s.droids.globalStop.value, false);
-  assert.equal(s.droids.cutOnGlobalStop.value, true);
+  assert.equal(s.droids.globalStop.value, true, "the global stop is followed as it comes");
+  assert.equal(s.droids.cutOnGlobalStop.value, false, "cutting the session can drop a standing robot: asked for");
+  assert.deepEqual(s.droids.cutOnGlobalStop.risky, [true]);
   assert.equal(s.openpnp.boardCode.value, "off");
   for (const sw of BRIDGE_SWITCHES) assert.equal(s[sw.bridge][sw.key].source, "default", `${sw.bridge}.${sw.key}`);
 });
@@ -53,9 +54,9 @@ test("a change is validated, saved, logged and warned about when it turns on a r
   assert.deepEqual(stored().bridges, { uav: { missionUploadEnabled: true } });
   assert.match(logs.at(-1)!, /switches of the machine bridges \(uav\.missionUploadEnabled=true\).*gateway is off/);
   assert.deepEqual(config.update({ bridges: { amr: { zoneUnknown: "ignore" } } }, "root").warnings, ["bridge_amr_zoneUnknown"]);
-  assert.deepEqual(config.update({ bridges: { droids: { cutOnGlobalStop: false } } }, "root").warnings, ["bridge_droids_cutOnGlobalStop"]);
+  assert.deepEqual(config.update({ bridges: { droids: { cutOnGlobalStop: true } } }, "root").warnings, ["bridge_droids_cutOnGlobalStop"]);
   assert.deepEqual(config.update({ bridges: { uav: { missionUploadEnabled: false }, amr: { publishState: true } } }, "root").warnings, []);
-  assert.deepEqual(stored().bridges, { uav: { missionUploadEnabled: false }, amr: { zoneUnknown: "ignore", publishState: true }, droids: { cutOnGlobalStop: false } });
+  assert.deepEqual(stored().bridges, { uav: { missionUploadEnabled: false }, amr: { zoneUnknown: "ignore", publishState: true }, droids: { cutOnGlobalStop: true } });
   assert.equal(config.snapshot().bridges.amr.publishState.source, "config");
 });
 

@@ -20,18 +20,18 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Framework-Express-000000.svg" alt="Framework">
   <img src="https://img.shields.io/badge/Language-TypeScript-3178C6.svg" alt="Language">
   <img src="https://img.shields.io/badge/Protocol-WebSocket-lightgrey.svg" alt="Protocol">
-  <img src="https://img.shields.io/badge/Tests-1563%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1566%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.4.2-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-> **诚实检查——今天真正可运行的部分：** Express + WebSocket 引擎、其 REST 和 WebSocket 接口（58 条路径上的 63 个操作）、带刷新令牌轮换和 scrypt 的 JWT 登录、mDNS 发现、机器人预约与修订、播放，以及通往 CAN-OTA、遥测、语音、本地 AI 服务和连接器中枢的中继都是真实的，并针对测试自己启动的本服务器真实实例做过测试：1563 个单元测试加 38 个端到端契约脚本，全部通过。与硬件相关、此处未验证的部分：到带 STM32H757 板的真实 HYDRA-UMC CM5 的连接，这是真实代码，但只通过 API 和契约层验证过。TLS、蓝牙 LE、MQTT 桥以及 Prometheus 和 Grafana 栈都是真实的、可选的，默认关闭。
+> **诚实检查——今天真正可运行的部分：** Express + WebSocket 引擎、其 REST 和 WebSocket 接口（58 条路径上的 63 个操作）、带刷新令牌轮换和 scrypt 的 JWT 登录、mDNS 发现、机器人预约与修订、播放，以及通往 CAN-OTA、遥测、语音、本地 AI 服务和连接器中枢的中继都是真实的，并针对测试自己启动的本服务器真实实例做过测试：1566 个单元测试加 38 个端到端契约脚本，全部通过。与硬件相关、此处未验证的部分：到带 STM32H757 板的真实 HYDRA-UMC CM5 的连接，这是真实代码，但只通过 API 和契约层验证过。TLS、蓝牙 LE、MQTT 桥以及 Prometheus 和 Grafana 栈都是真实的、可选的，默认关闭。
 
 ---
 
-> **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁;运动指令仅在一台 3D 打印机和一台贴片机上驱动过真实机器(未在 CNC 或激光机上),这里的任何停止都不是安全功能;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
+> **安全与安防现状:**本生态系统不是经认证的安全系统。目前尚无硬件 E-STOP 通路,没有由固件强制执行的限位或联锁;运动指令已在测试台上驱动并停止过真实机器：运行自带固件的 Parol6 机械臂、一台 3D 打印机、一台 CNC 和一台贴片机(从未用于激光机)；基于 CAN 的停止链路已编写完成，但只在计算机上测试过,这里的任何停止都不是安全功能;固件映像使用 CRC-32 和 Ed25519 签名校验,发布构建会拒绝已公开的开发密钥(中继之后的 URTC 引导程序不再使用共享密钥:主板用公钥表校验 Ed25519 记录,扩展板只有在主板确认了该确切映像之后才会安装它);TLS 与双向 TLS 均为可选项,默认关闭;自制电路板尚未组装或测试。在依赖此处任何说法来保障人身安全之前,请先阅读[安全基线](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)和[威胁模型](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)。
 
 > **测试台记录：** 维护者已在自己的测试台上用真实硬件试用过本项目；搭建细节未公开。这既不是对本设计自制电路板（尚未焊装）的验证，也不是认证。
 
@@ -43,7 +43,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | 版本 | `0.8.4.2` |
 | 成熟度 | 可用 |
-| 测试 | 1563 (`npm run test:unit`) |
+| 测试 | 1566 (`npm run test:unit`) |
 | 技术栈 | Node.js 20+ / Express / WebSocket (ws) / REST/OpenAPI |
 | 目标 | HYDRA-UMC 工作单元的 Raspberry Pi CM5 |
 | 真实硬件 | 已在试验台上运行：本 README 中的诚实性检查说明了哪些部分在真实硬件上运行过 |
@@ -59,7 +59,7 @@ GPL-3.0-or-later - see LICENSE
 | 领域 | 状态 | 在这里的含义 |
 |---|---|---|
 | 软件 | 🟡 | 主要用途可用；本 README 中的诚实性检查列出了仍然缺少的内容 |
-| 测试 | 🟢 | 1563 项自动测试，每次变更都会运行 |
+| 测试 | 🟢 | 1566 项自动测试，每次变更都会运行 |
 | 真实硬件 | 🟡 | 已在试验台上运行：本 README 中的诚实性检查说明了哪些部分在真实硬件上运行过 |
 | 接口与协议 | 🟡 | 提供的路由或消息已有文档，并用客户端测试过；尚未被所有客户端使用 |
 | 集成 | 🟡 | 在 CM5 测试台上与其他服务一起运行，其消息遵循 SDK 的共享契约 |
@@ -257,7 +257,7 @@ CORS 通过一个可配置的白名单（`CORS_ALLOWED_ORIGINS`，见下文“�
 - `HYDRA_UMC_PRESENCE=1`(`presence.enabled`)和 `HYDRA_UMC_PRESENCE_ACTION`(`presence.action`) - 操作员在场的死人开关:`POST /api/operator/presence` 接收手表带编号的心跳;心跳丢失时,服务器会对该人持有的机器人采取动作,默认是减速并提醒(也可暂停、仅提醒或停止);关闭时该路由返回 `404`。
 - `HYDRA_UMC_MQTT_HOME_ASSISTANT=1` （`mqtt.homeAssistant.enabled`） - MQTT 桥还会为 Home Assistant 发布每台机器人的发现配置（保留消息，位于 `homeassistant/` 下）；默认关闭，下次启动时生效。
 - `HYDRA_UMC_RUL=1`（`rul.enabled`）- AI 仪表板卡片背后的剩余使用寿命估算 `POST /api/ai/anomaly-detector/rul`，除管理员外也向操作员开放（仅限这一个请求，并限制其大小和时间）；关闭时只有管理员可以发送。已登录的客户端可通过 `GET /api/rul/config` 读取它是否开启及两项上限（只有开启时，AI 仪表板的卡片才会出现）。
-- `HYDRA_UMC_SAFETY_PUBLISH_STOP=1`（`safety.publishGlobalStop`）- 全局停止还会在 MQTT 桥的 `<前缀>/safety/estop` 上以保留的 `SAFE_STOP` 通告（见 `docs/GLOBAL_STOP.md`）。
+- `HYDRA_UMC_SAFETY_PUBLISH_STOP`（`safety.publishGlobalStop`）- 出厂默认开启：MQTT 桥开启期间，全局停止还会在 `<前缀>/safety/estop` 上以保留的 `SAFE_STOP` 通告；`0`、`false`、`off` 或 `no` 可关闭（见 `docs/GLOBAL_STOP.md`）。
 - `HYDRA_UMC_JOB_STOP_RELAY=1`（`jobDispatcher.stopRelay.enabled`）- 转交作业调度器请求的停止：服务器读取 `GET /jobs/stop-requests`，停止其中指明的机器人（通过 `jobDispatcher.stopRelay.robotMap`），之后才发送 `POST /jobs/stop-ack`；地址（`HYDRA_UMC_JOB_DISPATCHER_URL`）和令牌（`HYDRA_UMC_JOB_DISPATCHER_TOKEN`）来自环境，时间参数来自文件的同一小节（参见 `docs/JOB_STOP_RELAY.md`）。默认关闭。
 - `HYDRA_UMC_JOB_DISPATCHER_CONFIG=<文件>`（`jobDispatcher.configFile`）- 作业调度器启动时读取的 JSON 配置文件。设置后，管理员可在 Server Admin 中修改 `jobDispatcher.replan.allowUnconfirmed` 和 `jobDispatcher.replan.stopAckTimeoutSeconds`：服务器会校验它们，以原子方式只写入 `replan` 小节的这两个键（其他键保持不变；不是有效 JSON 的文件绝不会被覆盖），并请求调度器重新读取（`POST /admin/reload-config`；若无法完成，调度器在下次启动时采用）。路径来自部署，绝不来自请求。停止请求转交的开关和机器人映射表在同一界面中编辑。
 - `HYDRA_UMC_ORCHESTRATOR_CONFIG=<文件>`（`orchestrator.configFile`）- 编排器启动时读取的 JSON 配置文件（`--config`）。设置后，管理员可通过 `PUT /api/admin/server-config` 修改 `orchestrator.retryServer`：即编排器是否持续请求本服务器确认全局停止，直到得到确认。服务器以原子方式只写入 `estop.retry_server` 键（其他键保持不变；不是有效 JSON 的文件绝不会被覆盖）；未设置该文件时，同一请求返回 `409`。默认开启，关闭时会发出警告并记入审计，编排器在下次启动时读取。
@@ -306,7 +306,7 @@ npm run build && npm start  # one bundled file (build.sh and build.bat make a ve
 
 ## 🧪 测试
 
-运行 `npm run test:unit` 会执行 1563 个自动测试。 此外，`npm test` 会运行 OpenAPI 检查，以及针对本服务器真实实例的 `tools/` 中 38 个端到端契约脚本（发现、无凭据和有凭据登录、生产环境引导、机器人命令与归属、刷新令牌、语音中继及其错误路径、播放、全局停止、蓝牙和 MQTT 桥、摄像头媒体、AI 与连接器中枢中继、观察者角色等）；全部通过。都不需要硬件。
+运行 `npm run test:unit` 会执行 1566 个自动测试。 此外，`npm test` 会运行 OpenAPI 检查，以及针对本服务器真实实例的 `tools/` 中 38 个端到端契约脚本（发现、无凭据和有凭据登录、生产环境引导、机器人命令与归属、刷新令牌、语音中继及其错误路径、播放、全局停止、蓝牙和 MQTT 桥、摄像头媒体、AI 与连接器中枢中继、观察者角色等）；全部通过。都不需要硬件。
 
 CI 运行 `HYDRA_UMC_CI=1 python tools/ci_validate.py`，检查清单、文档、八个 README 和图片。
 

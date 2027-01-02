@@ -20,18 +20,18 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Framework-Express-000000.svg" alt="Framework">
   <img src="https://img.shields.io/badge/Language-TypeScript-3178C6.svg" alt="Language">
   <img src="https://img.shields.io/badge/Protocol-WebSocket-lightgrey.svg" alt="Protocol">
-  <img src="https://img.shields.io/badge/Tests-1563%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1566%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.4.2-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-> **誠実性チェック - 今日実際に動くもの:** Express + WebSocket のエンジン、その REST と WebSocket の面（58 パスに 63 の操作）、リフレッシュトークンのローテーションと scrypt を使う JWT サインイン、mDNS 探索、ロボットの予約とリビジョン、再生、そして CAN-OTA・テレメトリ・音声・ローカル AI サービス・コネクターハブへのリレーは実在し、テスト自身が起動するこのサーバー自体の実インスタンスに対して試験済みです（ユニットテスト 1563 件と、38 本のエンドツーエンド契約スクリプトがすべて合格）。ハードウェアに近く、ここで検証していないもの：STM32H757 ボードを載せた実際の HYDRA-UMC CM5 への接続で、実コードですが API と契約の層でしか試していません。TLS、Bluetooth LE、MQTT ブリッジ、Prometheus と Grafana のスタックは実在し、任意で、既定はオフです。
+> **誠実性チェック - 今日実際に動くもの:** Express + WebSocket のエンジン、その REST と WebSocket の面（58 パスに 63 の操作）、リフレッシュトークンのローテーションと scrypt を使う JWT サインイン、mDNS 探索、ロボットの予約とリビジョン、再生、そして CAN-OTA・テレメトリ・音声・ローカル AI サービス・コネクターハブへのリレーは実在し、テスト自身が起動するこのサーバー自体の実インスタンスに対して試験済みです（ユニットテスト 1566 件と、38 本のエンドツーエンド契約スクリプトがすべて合格）。ハードウェアに近く、ここで検証していないもの：STM32H757 ボードを載せた実際の HYDRA-UMC CM5 への接続で、実コードですが API と契約の層でしか試していません。TLS、Bluetooth LE、MQTT ブリッジ、Prometheus と Grafana のスタックは実在し、任意で、既定はオフです。
 
 ---
 
-> **安全性とセキュリティの現状:** このエコシステムは認証された安全システムではありません。ハードウェアの E-STOP 経路、ファームウェアが強制する制限やインターロックはまだありません。動作コマンドで実機が動いたのは 3D プリンターとピックアンドプレース機だけで(CNC やレーザーは未実施)、ここでの停止はいずれも安全機能ではありません。ファームウェアイメージは CRC-32 と Ed25519 署名で検査し、リリースビルドは公開済みの開発用鍵を拒否します(リレーの先の URTC のブートローダーは共有鍵を使わなくなりました。メイン基板が公開鍵の表に対して Ed25519 のレコードを検証し、拡張ボードはメイン基板がそのイメージ自体を確認した場合にだけイメージをインストールします)。TLS と相互 TLS は任意で、既定では無効です。独自基板はまだ実装も試験もされていません。ここに書かれた内容を人の安全のために頼る前に、[セキュリティベースライン](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)と[脅威モデル](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)をお読みください。
+> **安全性とセキュリティの現状:** このエコシステムは認証された安全システムではありません。ハードウェアの E-STOP 経路、ファームウェアが強制する制限やインターロックはまだありません。動作コマンドはベンチ上で実機を動かし、停止させました。対象は独自ファームウェアの Parol6 アーム、3D プリンター、CNC、ピックアンドプレース機です(レーザーは未実施)。CAN による停止チェーンは実装済みですが、コンピューター上でしか試験していません。ここでの停止はいずれも安全機能ではありません。ファームウェアイメージは CRC-32 と Ed25519 署名で検査し、リリースビルドは公開済みの開発用鍵を拒否します(リレーの先の URTC のブートローダーは共有鍵を使わなくなりました。メイン基板が公開鍵の表に対して Ed25519 のレコードを検証し、拡張ボードはメイン基板がそのイメージ自体を確認した場合にだけイメージをインストールします)。TLS と相互 TLS は任意で、既定では無効です。独自基板はまだ実装も試験もされていません。ここに書かれた内容を人の安全のために頼る前に、[セキュリティベースライン](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md)と[脅威モデル](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md)をお読みください。
 
 > **ベンチ記録:** メンテナーはこのプロジェクトを実機のハードウェアを使って自分のベンチで試しています。構成の詳細は公開していません。これは、まだ実装されていないこの設計の専用基板の検証でも、認証でもありません。
 
@@ -43,7 +43,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | バージョン | `0.8.4.2` |
 | 成熟度 | 機能する |
-| テスト | 1563 (`npm run test:unit`) |
+| テスト | 1566 (`npm run test:unit`) |
 | 技術 | Node.js 20+ / Express / WebSocket (ws) / REST/OpenAPI |
 | 対象 | HYDRA-UMC セルの Raspberry Pi CM5 |
 | 実機での確認 | ベンチ環境で動作：この README の正直さの確認に、どの部分が実機で動いたかが書かれています |
@@ -59,7 +59,7 @@ GPL-3.0-or-later - see LICENSE
 | 領域 | 状態 | ここでの意味 |
 |---|---|---|
 | ソフトウェア | 🟡 | 主な目的では動作します。足りない点はこの README の正直さの確認に書かれています |
-| テスト | 🟢 | 自動テスト 1563 件。変更のたびに実行されます |
+| テスト | 🟢 | 自動テスト 1566 件。変更のたびに実行されます |
 | 実機 | 🟡 | ベンチ環境で動作：この README の正直さの確認に、どの部分が実機で動いたかが書かれています |
 | インターフェースとプロトコル | 🟡 | 提供するルートやメッセージは文書化され、クライアントで試験済みです。すべてのクライアントがまだ使ったわけではありません |
 | 連携 | 🟡 | CM5 のテストベンチで他のサービスと一緒に動作し、メッセージは SDK の共通契約に従います |
@@ -257,7 +257,7 @@ CORS は、設定可能な許可リスト（`CORS_ALLOWED_ORIGINS`、下記「�
 - `HYDRA_UMC_PRESENCE=1`(`presence.enabled`)と `HYDRA_UMC_PRESENCE_ACTION`(`presence.action`) - オペレーターの在席デッドマン:`POST /api/operator/presence` がウォッチの番号付き信号を受け取り、途絶えるとその人が保持するロボットに対してサーバーが動作します(既定は減速して警告。一時停止、警告のみ、停止も選べます)。オフの間、このルートは `404` を返します。
 - `HYDRA_UMC_MQTT_HOME_ASSISTANT=1` （`mqtt.homeAssistant.enabled`） - MQTT ブリッジが各ロボットの Home Assistant 用ディスカバリ設定も（保持付きで `homeassistant/` 以下に）公開します。既定ではオフで、次の起動で有効になります。
 - `HYDRA_UMC_RUL=1`（`rul.enabled`）- AI ダッシュボードのカードの背後にある残存耐用年数の推定 `POST /api/ai/anomaly-detector/rul` を、管理者に加えてオペレーターにも開放します（このリクエストだけで、サイズと時間に上限があります）。オフのときは管理者だけが送れます。サインイン済みのクライアントは `GET /api/rul/config` で、開いているかどうかと 2 つの上限を読めます（AI ダッシュボードのカードは開いているときだけ表示されます）。
-- `HYDRA_UMC_SAFETY_PUBLISH_STOP=1`（`safety.publishGlobalStop`）- グローバル停止を MQTT ブリッジの `<プレフィックス>/safety/estop` にも保持付きの `SAFE_STOP` として通知します（`docs/GLOBAL_STOP.md` を参照）。
+- `HYDRA_UMC_SAFETY_PUBLISH_STOP`（`safety.publishGlobalStop`）- 出荷時はオン。MQTT ブリッジがオンの間、グローバル停止を `<プレフィックス>/safety/estop` にも保持付きの `SAFE_STOP` として通知します。`0`、`false`、`off`、`no` でオフになります（`docs/GLOBAL_STOP.md` を参照）。
 - `HYDRA_UMC_JOB_STOP_RELAY=1`（`jobDispatcher.stopRelay.enabled`）- ジョブディスパッチャーが求める停止を届けます。サーバーは `GET /jobs/stop-requests` を読み、そこで指名されたロボットを（`jobDispatcher.stopRelay.robotMap` を通じて）停止し、その後にだけ `POST /jobs/stop-ack` を送ります。アドレス（`HYDRA_UMC_JOB_DISPATCHER_URL`）とトークン（`HYDRA_UMC_JOB_DISPATCHER_TOKEN`）は環境から、時間設定はファイルの同じセクションから読みます（`docs/JOB_STOP_RELAY.md` を参照）。既定ではオフです。
 - `HYDRA_UMC_JOB_DISPATCHER_CONFIG=<ファイル>`（`jobDispatcher.configFile`）- ジョブディスパッチャーが起動時に読む JSON 設定ファイルです。設定すると、管理者は Server Admin で `jobDispatcher.replan.allowUnconfirmed` と `jobDispatcher.replan.stopAckTimeoutSeconds` を変更できます。サーバーは値を検証し、`replan` セクションのこの 2 つのキーだけをアトミックに書き込み（他のキーは保持され、有効な JSON でないファイルは決して上書きされません）、ディスパッチャーに再読み込みを依頼します（`POST /admin/reload-config`。依頼が通らない場合は次回の起動時に取り込みます）。パスは配備で決まり、リクエストからは決まりません。停止要求の配送のスイッチとロボット対応表も同じ画面で編集します。
 - `HYDRA_UMC_ORCHESTRATOR_CONFIG=<ファイル>`（`orchestrator.configFile`）- オーケストレーターが起動時に読む JSON 設定ファイルです（`--config`）。設定すると、管理者は `PUT /api/admin/server-config` で `orchestrator.retryServer` を変更できます。これは、全体停止が確認されるまでオーケストレーターがこのサーバーに確認を求め続けるかどうかを決めます。サーバーは `estop.retry_server` キーだけをアトミックに書き込み（他のキーは保持され、有効な JSON でないファイルは決して上書きされません）、ファイルがない場合は同じリクエストに `409` を返します。既定では有効で、無効にすると警告と監査記録が残り、オーケストレーターは次回の起動時に読み込みます。
@@ -306,7 +306,7 @@ npm run build && npm start  # one bundled file (build.sh and build.bat make a ve
 
 ## 🧪 テスト
 
-`npm run test:unit` で自動テスト 1563 件を実行します。 さらに `npm test` は OpenAPI の確認と、このサーバーの実インスタンスに対する `tools/` の 38 本のエンドツーエンド契約スクリプトを実行します（探索、認証情報なし／ありのサインイン、本番ブートストラップ、ロボットのコマンドと所有、リフレッシュトークン、音声リレーとそのエラー経路、再生、全体停止、Bluetooth と MQTT のブリッジ、カメラメディア、AI とコネクターハブのリレー、閲覧者ロールなど）。すべて合格しており、ハードウェアは不要です。
+`npm run test:unit` で自動テスト 1566 件を実行します。 さらに `npm test` は OpenAPI の確認と、このサーバーの実インスタンスに対する `tools/` の 38 本のエンドツーエンド契約スクリプトを実行します（探索、認証情報なし／ありのサインイン、本番ブートストラップ、ロボットのコマンドと所有、リフレッシュトークン、音声リレーとそのエラー経路、再生、全体停止、Bluetooth と MQTT のブリッジ、カメラメディア、AI とコネクターハブのリレー、閲覧者ロールなど）。すべて合格しており、ハードウェアは不要です。
 
 CI は `HYDRA_UMC_CI=1 python tools/ci_validate.py` を実行し、マニフェスト、文書、8 つの README、図を検査します。
 

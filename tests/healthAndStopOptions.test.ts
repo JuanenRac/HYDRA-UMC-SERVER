@@ -28,18 +28,24 @@ async function until(check: () => boolean, message: string, ms = 5000) {
 
 // ---- the two switches ------------------------------------------------------------------------------------------------------------------------------
 
-test("the open health route and the announcement of a global stop are off by default and only the exact word 1 switches them on", () => {
+test("the open health route is off by default and only the exact word 1 opens it", () => {
   const { config } = makeConfig();
   assert.equal(config.healthOpen(), false);
-  assert.equal(config.globalStopPublished(), false);
   assert.deepEqual(config.snapshot().health.open, { value: false, source: "default" });
-  assert.deepEqual(config.snapshot().safety.publishGlobalStop, { value: false, source: "default" });
   assert.equal(makeConfig({ healthOpen: "1" }).config.healthOpen(), true);
-  assert.equal(makeConfig({ safetyPublishStop: "1" }).config.globalStopPublished(), true);
-  for (const word of ["true", "yes", "on", "0", ""]) {
-    assert.equal(makeConfig({ healthOpen: word }).config.healthOpen(), false, word);
-    assert.equal(makeConfig({ safetyPublishStop: word }).config.globalStopPublished(), false, word);
-  }
+  for (const word of ["true", "yes", "on", "0", ""]) assert.equal(makeConfig({ healthOpen: word }).config.healthOpen(), false, word);
+});
+
+test("the announcement of a global stop is on by default and only a word for off switches it off", () => {
+  const { config } = makeConfig();
+  assert.equal(config.globalStopPublished(), true);
+  assert.deepEqual(config.snapshot().safety.publishGlobalStop, { value: true, source: "default" });
+  for (const word of ["0", "false", "off", "no", " OFF "]) assert.equal(makeConfig({ safetyPublishStop: word }).config.globalStopPublished(), false, word);
+  for (const word of ["1", "true", "yes", "on", "", "   ", "disabled"]) assert.equal(makeConfig({ safetyPublishStop: word }).config.globalStopPublished(), true, word);
+  const saved = makeConfig();
+  saved.config.update({ safety: { publishGlobalStop: false } }, "root");
+  assert.equal(saved.config.globalStopPublished(), false);
+  assert.deepEqual(saved.config.snapshot().safety.publishGlobalStop, { value: false, source: "config" });
 });
 
 test("an administrator can open /health and allow the announcement; it is saved, logged and warned about", () => {

@@ -20,18 +20,18 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Framework-Express-000000.svg" alt="Framework">
   <img src="https://img.shields.io/badge/Language-TypeScript-3178C6.svg" alt="Language">
   <img src="https://img.shields.io/badge/Protocol-WebSocket-lightgrey.svg" alt="Protocol">
-  <img src="https://img.shields.io/badge/Tests-1563%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1566%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.4.2-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-> **Honesty check - what actually runs today:** the Express + WebSocket engine, its REST and WebSocket surface (63 operations in 58 paths), JWT sign-in with refresh-token rotation and scrypt, mDNS discovery, robot reservations and revisions, playback, and the relays to CAN-OTA, telemetry, voice, the local AI services and the connector hub are real and tested against a live instance of this same server that the tests start themselves: 1563 unit tests plus 38 end-to-end contract scripts, all passing. What is hardware-adjacent and not verified here: the link to a real HYDRA-UMC CM5 with an STM32H757 board, which is real code exercised only through the API and contract layer. TLS, Bluetooth LE, the MQTT bridge and the Prometheus and Grafana stack are real, optional and off by default.
+> **Honesty check - what actually runs today:** the Express + WebSocket engine, its REST and WebSocket surface (63 operations in 58 paths), JWT sign-in with refresh-token rotation and scrypt, mDNS discovery, robot reservations and revisions, playback, and the relays to CAN-OTA, telemetry, voice, the local AI services and the connector hub are real and tested against a live instance of this same server that the tests start themselves: 1566 unit tests plus 38 end-to-end contract scripts, all passing. What is hardware-adjacent and not verified here: the link to a real HYDRA-UMC CM5 with an STM32H757 board, which is real code exercised only through the API and contract layer. TLS, Bluetooth LE, the MQTT bridge and the Prometheus and Grafana stack are real, optional and off by default.
 
 ---
 
-> **Safety and security status:** this ecosystem is not a certified safety system. There is no hardware E-STOP path, no firmware-enforced limits or interlocks; motion commands have moved real machines only on a 3D printer and a pick and place machine (not on a CNC or a laser), and no stop here is a safety function; firmware images are checked with CRC-32 and an Ed25519 signature, and a release build refuses the published development keys (the URTC bootloaders behind the relay no longer take a shared key: the main board verifies an Ed25519 record against a table of public keys, and an expansion board installs an image only when the main board has confirmed that exact image to it); TLS and mutual TLS are optional and off by default; no custom board has been populated or tested yet. Read the [security baseline](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) and the [threat model](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md) before relying on any statement here for the safety of a person.
+> **Safety and security status:** this ecosystem is not a certified safety system. There is no hardware E-STOP path, no firmware-enforced limits or interlocks; motion commands have moved and stopped real machines on the bench: a Parol6 arm running its own firmware, a 3D printer, a CNC and a pick and place machine (never a laser); a stop chain over CAN is written but has only been tested on a computer, and no stop here is a safety function; firmware images are checked with CRC-32 and an Ed25519 signature, and a release build refuses the published development keys (the URTC bootloaders behind the relay no longer take a shared key: the main board verifies an Ed25519 record against a table of public keys, and an expansion board installs an image only when the main board has confirmed that exact image to it); TLS and mutual TLS are optional and off by default; no custom board has been populated or tested yet. Read the [security baseline](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) and the [threat model](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md) before relying on any statement here for the safety of a person.
 
 > **Bench record:** the maintainer has tried this project on his bench with real hardware; the details of the setup are not published. It is not a validation of the custom board of this design, which has not been populated yet, and not a certification.
 
@@ -43,7 +43,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Version | `0.8.4.2` |
 | Maturity | Functional |
-| Tests | 1563 (`npm run test:unit`) |
+| Tests | 1566 (`npm run test:unit`) |
 | Stack | Node.js 20+ / Express / WebSocket (ws) / REST/OpenAPI |
 | Target | The Raspberry Pi CM5 of a HYDRA-UMC cell |
 | On real hardware | Run on a bench setup: the honesty check of this README says which parts ran on real hardware |
@@ -59,7 +59,7 @@ Each line is one part of this repository and the light says how far it is today.
 | Area | State | What it means here |
 |---|---|---|
 | Software | 🟡 | Works for its main purpose; the honesty check of this README lists what is still missing |
-| Tests | 🟢 | 1563 automated tests, run on every change |
+| Tests | 🟢 | 1566 automated tests, run on every change |
 | Real hardware | 🟡 | Run on a bench setup: the honesty check of this README says which parts ran on real hardware |
 | Interface and protocols | 🟡 | The routes or messages it offers are documented and tested with a client; not every client has used them yet |
 | Integration | 🟡 | It runs together with the other services on the CM5 test bench and its messages follow the shared contracts of the SDK |
@@ -382,7 +382,7 @@ Twelve options widen what the server answers or records; all start on the conser
 - `HYDRA_UMC_PRESENCE=1` (`presence.enabled`) and `HYDRA_UMC_PRESENCE_ACTION` (`presence.action`) - the dead-man of the presence of the operator: `POST /api/operator/presence` takes the numbered heartbeat of the watch; when it is lost the server acts on the robots that person holds, by default slowing them down and warning (or pausing them, only warning, or stopping them); off, the route answers `404`.
 - `HYDRA_UMC_MQTT_HOME_ASSISTANT=1` (`mqtt.homeAssistant.enabled`) - the MQTT bridge also publishes the discovery configs of each robot for Home Assistant (retained, under `homeassistant/`); off by default, it applies on the next start.
 - `HYDRA_UMC_RUL=1` (`rul.enabled`) - `POST /api/ai/anomaly-detector/rul`, the remaining-useful-life estimate behind the card of the AI dashboard, is open to operators as well as administrators (only that request, with a limit on its size and time); off, only an administrator may send it. A signed-in client reads whether it is open, with its two limits, from `GET /api/rul/config` (the card of the AI dashboard appears only when it is).
-- `HYDRA_UMC_SAFETY_PUBLISH_STOP=1` (`safety.publishGlobalStop`) - a global stop is also announced on the MQTT bridge as a retained `SAFE_STOP` on `<prefix>/safety/estop` (see `docs/GLOBAL_STOP.md`).
+- `HYDRA_UMC_SAFETY_PUBLISH_STOP` (`safety.publishGlobalStop`) - on by default: a global stop is also announced on the MQTT bridge, while the bridge is on, as a retained `SAFE_STOP` on `<prefix>/safety/estop`; `0`, `false`, `off` or `no` switches it off (see `docs/GLOBAL_STOP.md`).
 - `HYDRA_UMC_JOB_STOP_RELAY=1` (`jobDispatcher.stopRelay.enabled`) - delivers the stop that the job dispatcher asks for: the server reads `GET /jobs/stop-requests`, stops the robot named there (through `jobDispatcher.stopRelay.robotMap`) and only then sends `POST /jobs/stop-ack`; the address (`HYDRA_UMC_JOB_DISPATCHER_URL`) and the token (`HYDRA_UMC_JOB_DISPATCHER_TOKEN`) come from the environment, the times from the same section of the file (see `docs/JOB_STOP_RELAY.md`). Off by default.
 - `HYDRA_UMC_JOB_DISPATCHER_CONFIG=<file>` (`jobDispatcher.configFile`) - the JSON configuration file that the job dispatcher reads when it starts. With it set, an administrator can change in Server Admin `jobDispatcher.replan.allowUnconfirmed` and `jobDispatcher.replan.stopAckTimeoutSeconds`: the server validates them, writes only those two keys of the `replan` section atomically (every other key is kept; a file that is not valid JSON is never overwritten) and asks the dispatcher to read the file again (`POST /admin/reload-config`; if it cannot, the dispatcher picks them up on its next start). The path comes from the deployment, never from a request. The switch and the robot map of the delivery of the stop requests are edited in the same screen.
 - `HYDRA_UMC_ORCHESTRATOR_CONFIG=<file>` (`orchestrator.configFile`) - the JSON configuration file that the orchestrator reads when it starts (`--config`). With it set, an administrator can change `orchestrator.retryServer` with `PUT /api/admin/server-config`: whether the orchestrator keeps asking this server to confirm a global stop until it does. The server writes only the key `estop.retry_server`, atomically (every other key is kept; a file that is not valid JSON is never overwritten); without it the same request answers `409`. It is on by default, switching it off is warned about and audited, and the orchestrator reads it on its next start.
@@ -431,7 +431,7 @@ The server listens on `0.0.0.0:3000`; all its state lives in `data/`. Its Docker
 
 ## 🧪 Testing
 
-1563 automated tests run with `npm run test:unit`. On top of them `npm test` runs the OpenAPI check and 38 end-to-end contract scripts under `tools/` against a live instance of this server with simulated robots (discovery, sign-in without and with credentials, production bootstrap, robot commands and ownership, refresh tokens, voice relay and its error paths, playback, the global stop, Bluetooth and MQTT bridges, camera media, the AI and connector-hub relays, viewer role and more); all of them pass. None needs hardware.
+1566 automated tests run with `npm run test:unit`. On top of them `npm test` runs the OpenAPI check and 38 end-to-end contract scripts under `tools/` against a live instance of this server with simulated robots (discovery, sign-in without and with credentials, production bootstrap, robot commands and ownership, refresh tokens, voice relay and its error paths, playback, the global stop, Bluetooth and MQTT bridges, camera media, the AI and connector-hub relays, viewer role and more); all of them pass. None needs hardware.
 
 The CI runs `HYDRA_UMC_CI=1 python tools/ci_validate.py`, which checks the manifest, the documents, the eight READMEs and the pictures.
 

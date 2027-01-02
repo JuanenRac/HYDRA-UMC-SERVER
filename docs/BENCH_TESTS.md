@@ -9,7 +9,7 @@ Every test below is **not executed**. The server is covered by its verifiers and
 ## Setup
 
 - The server on a Compute Module 5 with one IP camera that serves RTSP, one robot controller and one administrator and one operator account.
-- `safety.publishGlobalStop` switched on only in step 4 and a broker that every bridge listens to.
+- `safety.publishGlobalStop` switched off until step 4 and a broker that every bridge listens to.
 
 ## Steps
 

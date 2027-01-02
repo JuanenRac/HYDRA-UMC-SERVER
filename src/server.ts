@@ -526,7 +526,7 @@ async function startServer() {
     broadcastCommandLifecycle: (event) => hub.broadcastCommandLifecycle(event),
     robotEnableAllowed: () => security.robotEnableAllowed(),
     heldByNode: (robotId) => nodeHolds.holdsRobot(robotId),
-    // A global stop is also announced on the MQTT bridge only when an administrator allowed it (safety.publishGlobalStop, off by default).
+    // A global stop is also announced on the MQTT bridge, unless an administrator switched that off (safety.publishGlobalStop, on by default).
     announceGlobalStop: () => (security.globalStopPublished() ? mqttBridge?.publishSafety("SAFE_STOP", "global stop", security.globalStopKeyFile()) ?? false : undefined),
     announceGlobalStopReleased: () => (security.globalStopPublished() ? mqttBridge?.publishSafety("READY", "global stop released", security.globalStopKeyFile()) ?? false : false),
     onGlobalStopChanged: (stopped) => stopState.setSoftware(stopped),
