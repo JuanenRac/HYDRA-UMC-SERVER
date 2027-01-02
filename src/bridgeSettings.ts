@@ -35,8 +35,8 @@ export const BRIDGE_NAMES = ["droids", "uav", "amr", "openpnp"] as const;
 export type BridgeName = (typeof BRIDGE_NAMES)[number];
 
 export const BRIDGE_SWITCHES: readonly BridgeSwitch[] = [
-  { bridge: "droids", key: "globalStop", kind: "boolean", def: false, risky: [], localName: "HYDRA_UMC_DROIDS_GLOBAL_STOP" },
-  { bridge: "droids", key: "cutOnGlobalStop", kind: "boolean", def: true, risky: [false], localName: "config/spot_session.json: cut_on_global_stop" },
+  { bridge: "droids", key: "globalStop", kind: "boolean", def: true, risky: [], localName: "HYDRA_UMC_DROIDS_GLOBAL_STOP" },
+  { bridge: "droids", key: "cutOnGlobalStop", kind: "boolean", def: false, risky: [true], localName: "config/spot_session.json: cut_on_global_stop" },
   { bridge: "droids", key: "confirmationRequired", kind: "boolean", def: true, risky: [false], localName: "config/bridge.json: policy.confirmation_required" },
   { bridge: "droids", key: "returnHomeAlways", kind: "boolean", def: true, risky: [], localName: "config/bridge.json: policy.return_home_always" },
   { bridge: "uav", key: "missionUploadEnabled", kind: "boolean", def: false, risky: [true], localName: "config/uav.json: mission.upload_enabled" },

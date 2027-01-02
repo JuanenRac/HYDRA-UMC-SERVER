@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **The global stop is now announced on the MQTT bridge as it comes:** `safety.publishGlobalStop` is on by default (it was off); `HYDRA_UMC_SAFETY_PUBLISH_STOP` set to `0`, `false`, `off` or `no`, or the switch of Server Admin, turns it off. Nothing goes out while the MQTT bridge itself is off. With the bridge on, `POST /api/stop-all` now answers with `announced`.
+- **Defaults sent to the droids bridge:** `bridges.droids.globalStop` is `true` and `bridges.droids.cutOnGlobalStop` is `false` (they were the other way round), as the bridge comes; turning the cut on is the change that asks for a confirmation, because ending the session of a standing robot can make it fall.
 ### Security
 
 - **A test no longer carries a camera password that was really in use:** it is replaced by a made-up one. The old value stays in the history of the repository, so the password must be changed on the camera.

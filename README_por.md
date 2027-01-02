@@ -20,18 +20,18 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/Framework-Express-000000.svg" alt="Framework">
   <img src="https://img.shields.io/badge/Language-TypeScript-3178C6.svg" alt="Language">
   <img src="https://img.shields.io/badge/Protocol-WebSocket-lightgrey.svg" alt="Protocol">
-  <img src="https://img.shields.io/badge/Tests-1563%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-1566%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.8.4.2-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-> **Verificação de honestidade - o que realmente funciona hoje:** o motor Express + WebSocket, a sua superfície REST e WebSocket (63 operações em 58 caminhos), o início de sessão JWT com rotação do token de refresco e scrypt, a descoberta mDNS, as reservas e revisões de robôs, a reprodução, e os reencaminhamentos para CAN-OTA, telemetria, voz, os serviços de IA locais e o connector hub são reais e testados contra uma instância real deste mesmo servidor que os próprios testes arrancam: 1563 testes unitários mais 38 scripts de contrato de ponta a ponta, todos a passar. O que toca no hardware e não é verificado aqui: a ligação a uma CM5 HYDRA-UMC real com uma placa STM32H757, código real exercitado só pela camada de API e contratos. TLS, Bluetooth LE, a ponte MQTT e a pilha Prometheus e Grafana são reais, opcionais e estão desligados por defeito.
+> **Verificação de honestidade - o que realmente funciona hoje:** o motor Express + WebSocket, a sua superfície REST e WebSocket (63 operações em 58 caminhos), o início de sessão JWT com rotação do token de refresco e scrypt, a descoberta mDNS, as reservas e revisões de robôs, a reprodução, e os reencaminhamentos para CAN-OTA, telemetria, voz, os serviços de IA locais e o connector hub são reais e testados contra uma instância real deste mesmo servidor que os próprios testes arrancam: 1566 testes unitários mais 38 scripts de contrato de ponta a ponta, todos a passar. O que toca no hardware e não é verificado aqui: a ligação a uma CM5 HYDRA-UMC real com uma placa STM32H757, código real exercitado só pela camada de API e contratos. TLS, Bluetooth LE, a ponte MQTT e a pilha Prometheus e Grafana são reais, opcionais e estão desligados por defeito.
 
 ---
 
-> **Estado de segurança (safety e security):** este ecossistema não é um sistema de segurança certificado. Ainda não existe um caminho de E-STOP por hardware, nem limites ou interlocks impostos pelo firmware; os comandos de movimento só moveram máquinas reais numa impressora 3D e numa máquina pick and place (não numa CNC nem num laser), e nenhuma paragem aqui é uma função de segurança; as imagens de firmware são verificadas com CRC-32 e uma assinatura Ed25519, e uma compilação de versão recusa as chaves de desenvolvimento publicadas (os bootloaders do URTC atrás do relé já não usam uma chave partilhada: a placa principal verifica um registo Ed25519 contra uma tabela de chaves públicas, e uma placa de expansão só instala uma imagem quando a placa principal lhe confirmou essa imagem exata); TLS e TLS mútuo são opcionais e estão desativados por defeito; nenhuma placa própria foi ainda montada ou testada. Leia a [base de segurança](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) e o [modelo de ameaças](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md) antes de confiar em qualquer afirmação aqui para a segurança de uma pessoa.
+> **Estado de segurança (safety e security):** este ecossistema não é um sistema de segurança certificado. Ainda não existe um caminho de E-STOP por hardware, nem limites ou interlocks impostos pelo firmware; os comandos de movimento moveram e pararam máquinas reais em bancada: um braço Parol6 com o seu próprio firmware, uma impressora 3D, uma CNC e uma máquina pick and place (nunca um laser); existe uma cadeia de paragem por CAN escrita, mas só foi testada num computador, e nenhuma paragem aqui é uma função de segurança; as imagens de firmware são verificadas com CRC-32 e uma assinatura Ed25519, e uma compilação de versão recusa as chaves de desenvolvimento publicadas (os bootloaders do URTC atrás do relé já não usam uma chave partilhada: a placa principal verifica um registo Ed25519 contra uma tabela de chaves públicas, e uma placa de expansão só instala uma imagem quando a placa principal lhe confirmou essa imagem exata); TLS e TLS mútuo são opcionais e estão desativados por defeito; nenhuma placa própria foi ainda montada ou testada. Leia a [base de segurança](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/SECURITY_BASELINE.md) e o [modelo de ameaças](https://github.com/JuanenRac/HYDRA-UMC-DOCS/blob/main/docs/THREAT_MODEL.md) antes de confiar em qualquer afirmação aqui para a segurança de uma pessoa.
 
 > **Registo de bancada:** o responsável experimentou este projeto na sua bancada com hardware real; os pormenores da montagem não são publicados. Não é uma validação da placa própria deste desenho, que ainda não foi montada, nem uma certificação.
 
@@ -43,7 +43,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versão | `0.8.4.2` |
 | Maturidade | Funcional |
-| Testes | 1563 (`npm run test:unit`) |
+| Testes | 1566 (`npm run test:unit`) |
 | Tecnologia | Node.js 20+ / Express / WebSocket (ws) / REST/OpenAPI |
 | Destino | O Raspberry Pi CM5 de uma célula HYDRA-UMC |
 | Em hardware real | Executado numa bancada de ensaio: a verificação de honestidade deste README diz que partes correram em hardware real |
@@ -59,7 +59,7 @@ Cada linha é uma parte deste repositório e a luz diz até onde chega hoje. É 
 | Área | Estado | O que significa aqui |
 |---|---|---|
 | Software | 🟡 | Funciona para o seu propósito principal; a verificação de honestidade deste README lista o que ainda falta |
-| Testes | 🟢 | 1563 testes automáticos, executados a cada alteração |
+| Testes | 🟢 | 1566 testes automáticos, executados a cada alteração |
 | Hardware real | 🟡 | Executado numa bancada de ensaio: a verificação de honestidade deste README diz que partes correram em hardware real |
 | Interface e protocolos | 🟡 | As rotas ou mensagens que oferece estão documentadas e testadas com um cliente; ainda nem todos os clientes as usaram |
 | Integração | 🟡 | Funciona em conjunto com os outros serviços na bancada de testes da CM5 e as suas mensagens seguem os contratos partilhados do SDK |
@@ -256,7 +256,7 @@ Doze opções alargam o que o servidor responde ou regista; todas arrancam com o
 - `HYDRA_UMC_PRESENCE=1` (`presence.enabled`) e `HYDRA_UMC_PRESENCE_ACTION` (`presence.action`) - o homem-morto da presença do operador: `POST /api/operator/presence` recebe o sinal numerado do relógio; se se perder, o servidor age sobre os robôs que essa pessoa tem, por omissão abrandando-os e avisando (ou pondo-os em pausa, apenas avisando ou parando-os); desligado, a rota responde `404`.
 - `HYDRA_UMC_MQTT_HOME_ASSISTANT=1` (`mqtt.homeAssistant.enabled`) - a ponte MQTT publica também as configurações de descoberta de cada robô para o Home Assistant (retidas, sob `homeassistant/`); desativado por omissão, aplica-se no próximo arranque.
 - `HYDRA_UMC_RUL=1` (`rul.enabled`) - `POST /api/ai/anomaly-detector/rul`, a estimativa de vida útil restante por trás do cartão do painel de IA, fica aberta aos operadores além dos administradores (apenas esse pedido, com um limite de tamanho e de tempo); desativada, só um administrador a pode enviar. Um cliente com sessão iniciada lê se está aberta, com os seus dois limites, em `GET /api/rul/config` (o cartão do painel de IA só aparece se estiver).
-- `HYDRA_UMC_SAFETY_PUBLISH_STOP=1` (`safety.publishGlobalStop`) - uma paragem global também é anunciada na ponte MQTT como um `SAFE_STOP` retido em `<prefixo>/safety/estop` (ver `docs/GLOBAL_STOP.md`).
+- `HYDRA_UMC_SAFETY_PUBLISH_STOP` (`safety.publishGlobalStop`) - ligado de origem: uma paragem global também é anunciada na ponte MQTT, enquanto a ponte está ligada, como um `SAFE_STOP` retido em `<prefixo>/safety/estop`; `0`, `false`, `off` ou `no` desliga-o (ver `docs/GLOBAL_STOP.md`).
 - `HYDRA_UMC_JOB_STOP_RELAY=1` (`jobDispatcher.stopRelay.enabled`) - entrega a paragem que o despachante de trabalhos pede: o servidor lê `GET /jobs/stop-requests`, pára o robô aí nomeado (através de `jobDispatcher.stopRelay.robotMap`) e só depois envia `POST /jobs/stop-ack`; o endereço (`HYDRA_UMC_JOB_DISPATCHER_URL`) e o token (`HYDRA_UMC_JOB_DISPATCHER_TOKEN`) vêm do ambiente e os tempos da mesma secção do ficheiro (ver `docs/JOB_STOP_RELAY.md`). Desligado por predefinição.
 - `HYDRA_UMC_JOB_DISPATCHER_CONFIG=<ficheiro>` (`jobDispatcher.configFile`) - o ficheiro de configuração JSON que o despachante de trabalhos lê ao arrancar. Com ele definido, um administrador pode alterar no Server Admin `jobDispatcher.replan.allowUnconfirmed` e `jobDispatcher.replan.stopAckTimeoutSeconds`: o servidor valida-os, escreve de forma atómica apenas essas duas chaves da secção `replan` (as restantes mantêm-se; um ficheiro que não seja JSON válido nunca é sobrescrito) e pede ao despachante que volte a ler o ficheiro (`POST /admin/reload-config`; se não conseguir, assume-as no arranque seguinte). O caminho vem da instalação, nunca de um pedido. O interruptor e o mapa de robôs da entrega dos pedidos de paragem editam-se no mesmo ecrã.
 - `HYDRA_UMC_ORCHESTRATOR_CONFIG=<ficheiro>` (`orchestrator.configFile`) - o ficheiro de configuração JSON que o orquestrador lê ao arrancar (`--config`). Com ele definido, um administrador pode alterar `orchestrator.retryServer` com `PUT /api/admin/server-config`: se o orquestrador continua a pedir a este servidor que confirme uma paragem global até que o faça. O servidor escreve de forma atómica apenas a chave `estop.retry_server` (as restantes mantêm-se; um ficheiro que não seja JSON válido nunca é sobrescrito); sem ele o mesmo pedido responde `409`. A opção vem ativada, ao desativá-la é emitido um aviso e fica auditado, e o orquestrador lê-a no arranque seguinte.
@@ -305,7 +305,7 @@ O servidor escuta em `0.0.0.0:3000`; todo o seu estado vive em `data/`. O seu Do
 
 ## 🧪 Testes
 
-1563 testes automáticos correm com `npm run test:unit`. Além disso, `npm test` corre a verificação OpenAPI e 38 scripts de contrato de ponta a ponta em `tools/` contra uma instância real deste servidor (descoberta, início de sessão sem e com credenciais, arranque de produção, comandos e propriedade de robôs, tokens de refresco, reencaminhamento de voz e os seus caminhos de erro, reprodução, a paragem global, pontes Bluetooth e MQTT, multimédia das câmaras, os reencaminhamentos de IA e do connector-hub, papel de espectador e mais); todos passam. Nenhum precisa de hardware.
+1566 testes automáticos correm com `npm run test:unit`. Além disso, `npm test` corre a verificação OpenAPI e 38 scripts de contrato de ponta a ponta em `tools/` contra uma instância real deste servidor (descoberta, início de sessão sem e com credenciais, arranque de produção, comandos e propriedade de robôs, tokens de refresco, reencaminhamento de voz e os seus caminhos de erro, reprodução, a paragem global, pontes Bluetooth e MQTT, multimédia das câmaras, os reencaminhamentos de IA e do connector-hub, papel de espectador e mais); todos passam. Nenhum precisa de hardware.
 
 A CI executa `HYDRA_UMC_CI=1 python tools/ci_validate.py`, que verifica o manifesto, os documentos, os oito README e as imagens.
 

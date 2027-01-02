@@ -119,11 +119,15 @@ async function main() {
     assert.equal((await request(port, "/api/stop-all/release", { method: "POST", headers: who.operator })).response.status, 403, "administrators only");
     const plain = await request(port, "/api/stop-all", { method: "POST", headers: who.operator });
     assert.equal(plain.response.status, 200);
-    assert.equal("announced" in plain.body, false, "no announcement configured: the answer is as it always was");
+    assert.equal(plain.body.announced, false, "announced as it comes; no bridge is on, so it says the announcement did not go out");
     const released = await request(port, "/api/stop-all/release", { method: "POST", headers: who.admin });
     assert.deepEqual([released.response.status, released.body], [200, { success: true, announced: false }]);
     const security = (await request(port, "/api/admin/server-config", { headers: who.admin })).body;
-    assert.deepEqual(security.safety.publishGlobalStop, { value: false, source: "default" }, "off by default");
+    assert.deepEqual(security.safety.publishGlobalStop, { value: true, source: "default" }, "on by default");
+    assert.equal((await put(port, who.admin, { safety: { publishGlobalStop: false } })).response.status, 200);
+    const off = await request(port, "/api/stop-all", { method: "POST", headers: who.operator });
+    assert.equal("announced" in off.body, false, "switched off: the answer carries no announcement");
+    assert.equal((await request(port, "/api/stop-all/release", { method: "POST", headers: who.admin })).response.status, 200);
     const on = await put(port, who.admin, { safety: { publishGlobalStop: true } });
     assert.equal(on.response.status, 200, JSON.stringify(on.body));
     assert.ok(on.body.warnings.includes("global_stop_published"));

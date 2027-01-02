@@ -369,7 +369,7 @@ export interface LoggingFile {
 
 /** What the global stop does beyond stopping the robots of this server. */
 export interface SafetyFile {
-  /** Whether a global stop is also announced on the MQTT bridge as a retained SafetyState (default: no). */
+  /** Whether a global stop is also announced on the MQTT bridge as a retained SafetyState (default: yes). */
   publishGlobalStop?: boolean;
   /** The file of the key that signs the announcement of the global stop (one line, at least 32 characters, mode 600): the same key the bridges are given, so that only a signed READY ends their stop. Not set (the default): unsigned, as before. Read from this file or HYDRA_UMC_GLOBAL_STOP_KEY_FILE only; no route sets it. */
   globalStopKeyFile?: string;
@@ -1006,11 +1006,11 @@ export function resolveEstopWatchMs(env: string | undefined, file: SecurityFile)
   return { value: 0, source: "default" };
 }
 
-/** Announcing a global stop on the MQTT bridge: only the exact word "1" in the environment switches it on; the default is off. */
+/** Announcing a global stop on the MQTT bridge: ON by default. Only an explicit "0", "false", "off" or "no" in the environment (or `false` saved by an administrator) keeps it from being announced. */
 export function resolveSafetyPublishStop(env: string | undefined, file: SecurityFile): { value: boolean; source: Source } {
-  if (isSet(env)) return { value: env.trim() === "1", source: "env" };
+  if (isSet(env)) return { value: !["0", "false", "off", "no"].includes(env.trim().toLowerCase()), source: "env" };
   if (typeof file.safety?.publishGlobalStop === "boolean") return { value: file.safety.publishGlobalStop, source: "config" };
-  return { value: false, source: "default" };
+  return { value: true, source: "default" };
 }
 
 /** Refusing motion while the global stop is on: ON by default. Only an explicit "0", "false", "off" or "no" in the environment (or `false` saved by an administrator) lets commands pass during a stop. */
